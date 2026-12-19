@@ -347,6 +347,38 @@
           "value": 2
         }
       ]
+    },
+    {
+      "id": "craft",
+      "name": "制作净水装置",
+      "hours": 2,
+      "when": [
+        {
+          "field": "materials",
+          "op": "gte",
+          "value": 3
+        }
+      ],
+      "effects": [
+        {
+          "field": "materials",
+          "op": "add",
+          "value": -3
+        }
+      ],
+      "delayed": [
+        {
+          "after": 6,
+          "name": "净水装置完成，获得饮水",
+          "effects": [
+            {
+              "field": "bottles",
+              "op": "add",
+              "value": 3
+            }
+          ]
+        }
+      ]
     }
   ],
   "events": [
