@@ -1,0 +1,565 @@
+{
+  "id": "survival-v2",
+  "fields": {
+    "hour": {
+      "initial": 8,
+      "min": 0,
+      "max": 72
+    },
+    "health": {
+      "initial": 100,
+      "min": 0,
+      "max": 100
+    },
+    "energy": {
+      "initial": 80,
+      "min": 0,
+      "max": 100
+    },
+    "hunger": {
+      "initial": 80,
+      "min": 0,
+      "max": 100
+    },
+    "water": {
+      "initial": 80,
+      "min": 0,
+      "max": 100
+    },
+    "food": {
+      "initial": 3,
+      "min": 0,
+      "max": 20
+    },
+    "bottles": {
+      "initial": 3,
+      "min": 0,
+      "max": 20
+    },
+    "medicine": {
+      "initial": 1,
+      "min": 0,
+      "max": 10
+    },
+    "stock": {
+      "initial": 6,
+      "min": 0,
+      "max": 6
+    },
+    "clinic": {
+      "initial": 3,
+      "min": 0,
+      "max": 3
+    },
+    "station": {
+      "initial": 5,
+      "min": 0,
+      "max": 5
+    },
+    "yard": {
+      "initial": 4,
+      "min": 0,
+      "max": 4
+    },
+    "materials": {
+      "initial": 2,
+      "min": 0,
+      "max": 20
+    },
+    "defense": {
+      "initial": 0,
+      "min": 0,
+      "max": 5
+    }
+  },
+  "actions": [
+    {
+      "id": "rest",
+      "name": "休息",
+      "hours": 4,
+      "when": [],
+      "effects": [
+        {
+          "field": "energy",
+          "op": "add",
+          "value": 40
+        }
+      ]
+    },
+    {
+      "id": "eat",
+      "name": "进食",
+      "hours": 1,
+      "when": [
+        {
+          "field": "food",
+          "op": "gte",
+          "value": 1
+        },
+        {
+          "field": "hunger",
+          "op": "lte",
+          "value": 65
+        }
+      ],
+      "effects": [
+        {
+          "field": "food",
+          "op": "add",
+          "value": -1
+        },
+        {
+          "field": "hunger",
+          "op": "add",
+          "value": 35
+        }
+      ]
+    },
+    {
+      "id": "drink",
+      "name": "饮水",
+      "hours": 1,
+      "when": [
+        {
+          "field": "bottles",
+          "op": "gte",
+          "value": 1
+        },
+        {
+          "field": "water",
+          "op": "lte",
+          "value": 60
+        }
+      ],
+      "effects": [
+        {
+          "field": "bottles",
+          "op": "add",
+          "value": -1
+        },
+        {
+          "field": "water",
+          "op": "add",
+          "value": 40
+        }
+      ]
+    },
+    {
+      "id": "heal",
+      "name": "治疗",
+      "hours": 1,
+      "when": [
+        {
+          "field": "medicine",
+          "op": "gte",
+          "value": 1
+        },
+        {
+          "field": "health",
+          "op": "lte",
+          "value": 70
+        }
+      ],
+      "effects": [
+        {
+          "field": "medicine",
+          "op": "add",
+          "value": -1
+        },
+        {
+          "field": "health",
+          "op": "add",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "repair",
+      "name": "加固据点",
+      "hours": 3,
+      "when": [
+        {
+          "field": "materials",
+          "op": "gte",
+          "value": 2
+        },
+        {
+          "field": "energy",
+          "op": "gte",
+          "value": 15
+        },
+        {
+          "field": "defense",
+          "op": "lte",
+          "value": 4
+        }
+      ],
+      "effects": [
+        {
+          "field": "materials",
+          "op": "add",
+          "value": -2
+        },
+        {
+          "field": "energy",
+          "op": "add",
+          "value": -15
+        },
+        {
+          "field": "defense",
+          "op": "add",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "search-stock",
+      "name": "探索超市",
+      "hours": 3,
+      "when": [
+        {
+          "field": "stock",
+          "op": "gte",
+          "value": 1
+        },
+        {
+          "field": "energy",
+          "op": "gte",
+          "value": 20
+        }
+      ],
+      "effects": [
+        {
+          "field": "stock",
+          "op": "add",
+          "value": -1
+        },
+        {
+          "field": "energy",
+          "op": "add",
+          "value": -20
+        },
+        {
+          "field": "food",
+          "op": "add",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "search-clinic",
+      "name": "探索诊所",
+      "hours": 3,
+      "when": [
+        {
+          "field": "clinic",
+          "op": "gte",
+          "value": 1
+        },
+        {
+          "field": "energy",
+          "op": "gte",
+          "value": 20
+        }
+      ],
+      "effects": [
+        {
+          "field": "clinic",
+          "op": "add",
+          "value": -1
+        },
+        {
+          "field": "energy",
+          "op": "add",
+          "value": -20
+        },
+        {
+          "field": "medicine",
+          "op": "add",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "search-station",
+      "name": "探索加油站",
+      "hours": 3,
+      "when": [
+        {
+          "field": "station",
+          "op": "gte",
+          "value": 1
+        },
+        {
+          "field": "energy",
+          "op": "gte",
+          "value": 20
+        }
+      ],
+      "effects": [
+        {
+          "field": "station",
+          "op": "add",
+          "value": -1
+        },
+        {
+          "field": "energy",
+          "op": "add",
+          "value": -20
+        },
+        {
+          "field": "bottles",
+          "op": "add",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "search-yard",
+      "name": "探索维修厂",
+      "hours": 3,
+      "when": [
+        {
+          "field": "yard",
+          "op": "gte",
+          "value": 1
+        },
+        {
+          "field": "energy",
+          "op": "gte",
+          "value": 20
+        }
+      ],
+      "effects": [
+        {
+          "field": "yard",
+          "op": "add",
+          "value": -1
+        },
+        {
+          "field": "energy",
+          "op": "add",
+          "value": -20
+        },
+        {
+          "field": "materials",
+          "op": "add",
+          "value": 2
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "when": [],
+      "effects": [
+        {
+          "field": "hour",
+          "op": "add",
+          "value": 1
+        },
+        {
+          "field": "hunger",
+          "op": "add",
+          "value": -2
+        },
+        {
+          "field": "water",
+          "op": "add",
+          "value": -3
+        }
+      ],
+      "chance": 100,
+      "name": ""
+    },
+    {
+      "when": [
+        {
+          "field": "hunger",
+          "op": "eq",
+          "value": 0
+        }
+      ],
+      "effects": [
+        {
+          "field": "health",
+          "op": "add",
+          "value": -4
+        }
+      ],
+      "chance": 100,
+      "name": ""
+    },
+    {
+      "when": [
+        {
+          "field": "water",
+          "op": "eq",
+          "value": 0
+        }
+      ],
+      "effects": [
+        {
+          "field": "health",
+          "op": "add",
+          "value": -4
+        }
+      ],
+      "chance": 100,
+      "name": ""
+    },
+    {
+      "when": [
+        {
+          "field": "energy",
+          "op": "lte",
+          "value": 30
+        }
+      ],
+      "effects": [
+        {
+          "field": "health",
+          "op": "add",
+          "value": -5
+        }
+      ],
+      "chance": 20,
+      "name": "疲劳受伤"
+    },
+    {
+      "when": [],
+      "effects": [
+        {
+          "field": "health",
+          "op": "add",
+          "value": -15
+        }
+      ],
+      "chance": 30,
+      "name": "探索遭遇危险",
+      "action": "search-stock"
+    },
+    {
+      "when": [],
+      "effects": [
+        {
+          "field": "health",
+          "op": "add",
+          "value": -15
+        }
+      ],
+      "chance": 30,
+      "name": "探索遭遇危险",
+      "action": "search-clinic"
+    },
+    {
+      "when": [],
+      "effects": [
+        {
+          "field": "health",
+          "op": "add",
+          "value": -15
+        }
+      ],
+      "chance": 30,
+      "name": "探索遭遇危险",
+      "action": "search-station"
+    },
+    {
+      "when": [],
+      "effects": [
+        {
+          "field": "health",
+          "op": "add",
+          "value": -15
+        }
+      ],
+      "chance": 30,
+      "name": "探索遭遇危险",
+      "action": "search-yard"
+    },
+    {
+      "when": [
+        {
+          "field": "hour",
+          "op": "eq",
+          "value": 24
+        },
+        {
+          "field": "defense",
+          "op": "lte",
+          "value": 1
+        }
+      ],
+      "effects": [
+        {
+          "field": "health",
+          "op": "add",
+          "value": -15
+        }
+      ],
+      "chance": 50,
+      "name": "夜间袭击"
+    },
+    {
+      "when": [
+        {
+          "field": "hour",
+          "op": "eq",
+          "value": 48
+        },
+        {
+          "field": "defense",
+          "op": "lte",
+          "value": 1
+        }
+      ],
+      "effects": [
+        {
+          "field": "health",
+          "op": "add",
+          "value": -15
+        }
+      ],
+      "chance": 50,
+      "name": "夜间袭击"
+    },
+    {
+      "when": [
+        {
+          "field": "hour",
+          "op": "eq",
+          "value": 72
+        },
+        {
+          "field": "defense",
+          "op": "lte",
+          "value": 1
+        }
+      ],
+      "effects": [
+        {
+          "field": "health",
+          "op": "add",
+          "value": -15
+        }
+      ],
+      "chance": 50,
+      "name": "夜间袭击"
+    }
+  ],
+  "win": [
+    {
+      "field": "hour",
+      "op": "gte",
+      "value": 72
+    }
+  ],
+  "lose": [
+    {
+      "field": "health",
+      "op": "eq",
+      "value": 0
+    }
+  ]
+}
