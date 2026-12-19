@@ -1,0 +1,121 @@
+{
+  "id": "life-v1",
+  "fields": {
+    "hour": {
+      "initial": 0,
+      "min": 0,
+      "max": 48
+    },
+    "money": {
+      "initial": 20,
+      "min": 0,
+      "max": 1000
+    },
+    "energy": {
+      "initial": 80,
+      "min": 0,
+      "max": 100
+    },
+    "skill": {
+      "initial": 0,
+      "min": 0,
+      "max": 100
+    }
+  },
+  "actions": [
+    {
+      "id": "work",
+      "name": "工作",
+      "hours": 4,
+      "when": [
+        {
+          "field": "energy",
+          "op": "gte",
+          "value": 20
+        }
+      ],
+      "effects": [
+        {
+          "field": "energy",
+          "op": "add",
+          "value": -20
+        },
+        {
+          "field": "money",
+          "op": "add",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "study",
+      "name": "学习",
+      "hours": 3,
+      "when": [
+        {
+          "field": "energy",
+          "op": "gte",
+          "value": 10
+        }
+      ],
+      "effects": [
+        {
+          "field": "energy",
+          "op": "add",
+          "value": -10
+        },
+        {
+          "field": "skill",
+          "op": "add",
+          "value": 15
+        }
+      ]
+    },
+    {
+      "id": "rest",
+      "name": "休息",
+      "hours": 4,
+      "when": [],
+      "effects": [
+        {
+          "field": "energy",
+          "op": "add",
+          "value": 40
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "when": [],
+      "effects": [
+        {
+          "field": "hour",
+          "op": "add",
+          "value": 1
+        }
+      ],
+      "chance": 100,
+      "name": ""
+    }
+  ],
+  "win": [
+    {
+      "field": "skill",
+      "op": "gte",
+      "value": 60
+    },
+    {
+      "field": "money",
+      "op": "gte",
+      "value": 80
+    }
+  ],
+  "lose": [
+    {
+      "field": "hour",
+      "op": "gte",
+      "value": 48
+    }
+  ]
+}
