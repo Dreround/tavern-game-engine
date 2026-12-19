@@ -1,0 +1,1 @@
+运行：在本目录执行 python -m http.server 8000，打开 http://localhost:8000。测试：node test.mjs（Node 18+）。原型使用硬编码规则、无依赖、无 LLM，尚未接入酒馆。
