@@ -1,0 +1,3 @@
+import assert from 'node:assert/strict';import{compile,create,step,replay}from './engine.mjs';
+const p=compile({id:'test',fields:{a:{min:0,max:10,initial:5},b:{min:0,max:10,initial:0}},actions:[{id:'move',name:'move',hours:1,when:[],effects:[{op:'transfer',field:'a',to:'b',value:3}],delayed:[{after:2,effects:[{op:'add',field:'b',value:1}]}]},{id:'wait',name:'wait',hours:1,when:[],effects:[]}],events:[],win:[{field:'b',op:'gte',value:10}],lose:[{field:'a',op:'lte',value:0}]});
+let s=step(p,create(p),'move');assert.equal(s.values.a,2);assert.equal(s.values.b,3);assert.equal(s.pending.length,1);s=step(p,s,'wait');assert.equal(s.values.b,4);assert.equal(s.pending.length,0);assert.deepEqual(s,replay(p,42,s.history));console.log('delayed and transfer passed');
