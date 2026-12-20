@@ -75,3 +75,6 @@ V3 存档保留原 localStorage 键，不自动迁移；V4 保存完整规则包
 
 ## 本地模型
 仅依赖本地 Qwen 35B 级模型，采用模板化分批编译、严格校验及有限修复。详见 [适配规范](docs/LOCAL_MODEL.md)。工作台新增事件与关系面板，真实模型及浏览器尚未实测。
+
+## 自动慢编译原型
+src/local-model.mjs 提供串行 OpenAI-compatible JSON 请求；src/compiler.mjs 自动提取摘要、改写最多5个模板行动名称、有限修复、静态校验及20种子试玩。当前仅名称适配，不生成新机制；尚无一键UI、真实Qwen测试或酒馆连接。运行 node src/test-compiler.mjs。
