@@ -113,3 +113,5 @@ AI 增量编译：src/patch-compiler.mjs 接收自然语言、当前规则及状
 战斗生命周期：敌人模板 deathField 为零时停止周期自主行为；可选 loot:{store,items} 生成尸体搜刮行动，检查库存容量，领取后移除实体，防止重复领取。测试 node src/test-combat-loot.mjs。独立撤退与强制战斗状态尚未实现。
 
 任务基础：src/quest.mjs 支持条件发现、接受、目标与提交条件、一次性奖励、任务依赖、相对期限及任务进度查询。隐藏任务不出现在questView中，但原始调试字段仍可见。测试 node src/test-quest.mjs。尚未接入默认模板或AI编译。
+
+集成参考游戏：酒馆入口“医疗救援参考游戏”无需模型即可启动。制作长矛→装备→医院→接受任务→攻击感染者→搜刮药品→救援医生→返回→提交。测试 node src/test-integrated-survival.mjs。固定两地点、单任务、72小时超时失败；生命归零仅限制攻击，不是独立失败条件，尚无强制战斗。
