@@ -91,3 +91,5 @@ src/local-model.mjs 提供串行 OpenAI-compatible JSON 请求；src/compiler.mj
 V5 版本化存档基础：src/versioned-save.mjs 保存初始规则、种子及行动/补丁日志，SHA-256 校验并跨版本回放；升级门禁从当前状态执行12种行动策略偏移模拟，拒绝死锁及超预算。尚未替换酒馆V4存档。测试 node src/test-versioned-save.mjs。
 
 AI 增量编译：src/patch-compiler.mjs 接收自然语言、当前规则及状态，生成追加补丁，最多3次尝试，自动调用迁移及模拟门禁，失败拒绝，不改变正式状态。测试 node src/test-patch-compiler.mjs。尚未接入酒馆设计模式，真实Qwen未测。
+
+酒馆实验性设计模式已接入：开始游戏→进入设计模式→输入扩展需求→自动编译与试玩→应用候选规则→返回游戏。V5存档按当前角色/聊天标识分键，旧V4保留但不自动迁移。真实酒馆、Qwen及跨聊天隔离仍待验证；当前不要在运行中切换聊天。
