@@ -402,6 +402,47 @@
           "template": "survivor"
         }
       ]
+    },
+    {
+      "id": "treat",
+      "name": "治疗幸存者",
+      "target": "survivor",
+      "hours": 1,
+      "when": [
+        {
+          "field": "medicine",
+          "op": "gte",
+          "value": 1
+        }
+      ],
+      "effects": [
+        {
+          "op": "add",
+          "field": "medicine",
+          "value": -1
+        },
+        {
+          "op": "entityAdd",
+          "template": "survivor",
+          "attribute": "health",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "talk",
+      "name": "安抚幸存者",
+      "target": "survivor",
+      "hours": 1,
+      "when": [],
+      "effects": [
+        {
+          "op": "entityAdd",
+          "template": "survivor",
+          "attribute": "trust",
+          "value": 10
+        }
+      ]
     }
   ],
   "events": [
