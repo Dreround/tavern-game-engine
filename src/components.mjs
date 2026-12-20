@@ -62,6 +62,26 @@ export function interactionComponent(base,spec){
  }return compile(p);
 }
 
-const registry=Object.freeze({merchant:merchantComponent,exploration:explorationComponent,needs:needsComponent,events:eventComponent,interactions:interactionComponent});
+
+export function storyComponent(base,spec){
+ const p=structuredClone(base);
+ if(!Array.isArray(spec.scenes)||!spec.scenes.length||spec.scenes.length>4)throw Error('story scenes');
+ const ids=new Set();
+ for(const s of spec.scenes){
+ if(typeof s.id!=='string'||!/^gen_[a-z0-9_]{1,20}$/.test(s.id)||ids.has(s.id)||typeof s.name!=='string'||!s.name.trim()||s.name.length>60||!Array.isArray(s.when)||s.when.length>6||!Array.isArray(s.choices)||s.choices.length<2||s.choices.length>4)throw Error('story scene');
+ ids.add(s.id);const field=s.id+'_state';if(Object.hasOwn(p.fields,field))throw Error('story collision');
+ p.fields[field]={min:0,max:s.choices.length+1,initial:0};
+ const event={id:s.id+'_open',name:s.name,when:[...s.when,{field,op:'eq',value:0}],chance:s.chance??100,maxTriggers:1,effects:[{op:'set',field,value:1}]};
+ for(const k of ['requires','excludes','action'])if(s[k]!==undefined)event[k]=s[k];
+ p.events.push(event);
+ for(let i=0;i<s.choices.length;i++){const x=s.choices[i];if(typeof x.name!=='string'||!x.name.trim()||x.name.length>60||!Array.isArray(x.changes)||x.changes.length>4)throw Error('story choice');
+ const effects=[];for(const y of x.changes){if(!Object.hasOwn(base.fields,y.field)||/^(inv_|weight_|equip_|quest_)/.test(y.field)||['hour','location'].includes(y.field)||!Number.isSafeInteger(y.amount)||Math.abs(y.amount)>1000000)throw Error('story change');effects.push({op:'add',field:y.field,value:y.amount})}
+ p.actions.push({id:s.id+'_choice_'+i,name:s.name+'：'+x.name,hours:x.hours??1,when:[{field,op:'eq',value:1}],effects:[...effects,{op:'set',field,value:i+2}]});
+ }
+ }
+ return compile(p);
+}
+
+const registry=Object.freeze({merchant:merchantComponent,exploration:explorationComponent,needs:needsComponent,events:eventComponent,interactions:interactionComponent,story:storyComponent});
 export const componentTypes=Object.freeze(Object.keys(registry));
 export function applyComponent(base,type,spec){if(!Object.hasOwn(registry,type))throw Error('unknown component');return registry[type](base,spec)}
