@@ -1,3 +1,4 @@
+import{optimizeQuality}from './quality-optimize.mjs';
 import{mechanismOrder,applyMechanism,mechanismPrompt}from './mechanisms.mjs';
 import{compile,create,legal,step,replay}from './engine.mjs';
 export async function compileWorld({source,preference='',template,request,signal,onProgress=()=>{},seeds=20}){
@@ -24,5 +25,5 @@ export async function compileWorld({source,preference='',template,request,signal
  let selected=[];try{emit('mechanisms','选择高级机制');const d=await ask('Return {mechanisms:[]} selecting only inventory,equipment,spatial,combat,quests. Equipment requires inventory; combat requires existing enemy templates and stats. Empty if unnecessary.',{...context(),templates:pack.templates});if(!Array.isArray(d.mechanisms)||d.mechanisms.some(x=>!mechanismOrder.includes(x)))throw Error('mechanism selection');selected=mechanismOrder.filter(x=>d.mechanisms.includes(x));if(selected.includes('equipment')&&!selected.includes('inventory')&&!pack.inventory)throw Error('dependency')}catch(e){check();fallback=true;stages.push({id:'mechanisms',accepted:false,error:String(e.message)})}
  for(const id of selected)await stage(id,'Return {spec: '+mechanismPrompt(id)+'}. Use existing references. Do not modify base rules directly.',(p,d)=>{if(!d.spec)throw Error('missing spec');return applyMechanism(p,id,d.spec)});
  await stage('goals','Return {win:[{field,op,value}]} using existing fields. Keep existing loss conditions. Empty win retains original goal. Goal must not be satisfied initially.',(p,d)=>{conditions(p,d.win);if(!d.win.length)return;const initial=create(p).values;if(d.win.every(c=>c.op==='eq'?initial[c.field]===c.value:c.op==='gte'?initial[c.field]>=c.value:initial[c.field]<=c.value))throw Error('initial victory');p.win=d.win});
- emit('validate','最终校验');const wins=test(pack);emit('done','生成完成');return{pack,fallback,seeds,stages,wins};
+ emit('quality','游戏质量评价');const optimized=await optimizeQuality(pack,{request,seeds,signal,onProgress,attempts:fallback?0:2});pack=optimized.pack;emit('validate','最终校验');const wins=test(pack);const quality=optimized.report;const report={status:fallback?'partial':quality.warnings.length||!quality.passed?'warning':'ready',quality,repairs:optimized.history,stages};emit('done','生成完成');return{pack,fallback,seeds,stages,wins,report};
 }
