@@ -1,0 +1,64 @@
+{
+  "source": "茶铺交货。你独自经营街角茶铺，在四十小时内要交付一批茶礼盒。先接下客人的订单，去茶馆兼职赚钱，在茶商那里花钱采购茶叶，然后把茶叶加工成茶礼盒，备足后交货。没有野外采集或伙伴。",
+  "completed": [
+    {
+      "target": "order",
+      "title": "街角茶铺",
+      "goal": "交付茶礼盒",
+      "quote": "在四十小时内要交付一批茶礼盒",
+      "hours": 40,
+      "size": 3
+    },
+    {
+      "picks": [
+        {
+          "id": "work",
+          "quote": "去茶馆兼职赚钱"
+        },
+        {
+          "id": "buy",
+          "quote": "在茶商那里花钱采购茶叶"
+        },
+        {
+          "id": "craft",
+          "quote": "然后把茶叶加工成茶礼盒"
+        }
+      ],
+      "removed": [
+        "sell"
+      ]
+    },
+    {
+      "rest": "歇息",
+      "currency": "铜钱",
+      "stock": "茶叶",
+      "product": "茶礼盒",
+      "craft": "制茶"
+    },
+    {
+      "work": "茶馆兼职",
+      "wage": 3,
+      "vendor": "茶商"
+    }
+  ],
+  "review": {
+    "seed": 104729,
+    "status": "won",
+    "tick": 20,
+    "history": [
+      "work",
+      "accept_delivery",
+      "gen_vendor_buy_0:e1",
+      "gen_vendor_buy_0:e1",
+      "craft",
+      "gen_vendor_buy_0:e1",
+      "work",
+      "gen_vendor_buy_0:e1",
+      "craft",
+      "gen_vendor_buy_0:e1",
+      "gen_vendor_buy_0:e1",
+      "craft",
+      "submit_delivery"
+    ]
+  }
+}

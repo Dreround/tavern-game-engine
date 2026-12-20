@@ -1,3 +1,4 @@
+import {displayName} from './game-view.mjs';
 import{legal,step}from './engine.mjs';
 export async function resolveIntent({pack,state,input,request,signal}){
  if(typeof input!=='string'||!input.trim()||input.length>2000)throw Error('invalid input');
@@ -11,11 +12,10 @@ export async function resolveIntent({pack,state,input,request,signal}){
 export function executeIntent(pack,state,id){
  const action=legal(pack,state).find(a=>a.id===id);if(!action)throw Error('illegal action');
  const next=step(pack,state,id);const changes=Object.entries(next.values).filter(([k,v])=>pack.fields[k].visibility!=='hidden'&&state.values[k]!==v).map(([field,after])=>({field,before:state.values[field],after}));
- const display=name=>pack.id==='home-v1'&&typeof name==='string'
-     ?name.replace(/^e1：/,pack.meta.person+' · ').replace(/ e1$/,' · '+pack.meta.person):name;
+ const display=name=>displayName(pack,next,name);
  const facts={action:display(action.name),hours:next.tick-state.tick,changes,
      events:next.log.slice(state.log.length).map(display),status:next.status};
- if(pack.id==='home-v1') {
+ if(pack.meta) {
      for(const change of changes) change.field=pack.fields[change.field].name||({energy:'体力'})[change.field]||change.field;
  }
  return {state:next,facts};

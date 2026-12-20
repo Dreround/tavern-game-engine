@@ -1,3 +1,5 @@
+import {autoSteps} from './auto-compiler.mjs';
+import {catalog,modes} from './composition.mjs';
 import {compileWorld} from './compiler.mjs';
 import {playReview} from './player-review.mjs';
 import {executeIntent,narrate} from './runtime-ai.mjs';
@@ -15,8 +17,17 @@ export function mountStudio(toggle,legacy) {
     <section class="tge-content">
       <div class="tge-bar"><select data-slots aria-label="已编译项目"></select><button data-load>继续游戏</button><button data-new>新建</button></div>
       <section data-setup>
-        <div class="tge-bar"><h3>合租生活 · 48 小时</h3><button data-demo>直接试玩《梧桐巷》</button></div>
-        <p>选一张含同住伙伴、共同任务和意外事件的生活卡。也可直接填世界设定。编译时使用 TT 当前的本地 Qwen，游玩可离线。</p>
+         <div class="tge-bar">
+          <select data-sample aria-label="离线示例">
+            <option value="port">潮汐修船所 · 搜集与建设</option>
+            <option value="tea">街角茶铺 · 采购与交付</option>
+            <option value="home">梧桐巷 · 合租生活</option>
+          </select>
+          <button data-demo>直接试玩</button><button data-use>载入设定</button>
+        </div>
+        <h3>从设定生成</h3>
+        <label>编译方式<select data-mode><option value="auto">自动组合 · 按设定选择机制</option><option value="household">合租生活 · 48 小时</option></select></label>
+        <p data-guide></p>
         <label>设定来源<select data-card></select></label>
         <textarea data-source hidden maxlength="6000" placeholder="人物、职业、共同任务、突发问题"></textarea>
         <input data-hint maxlength="500" placeholder="玩法偏好（可选）">
@@ -26,6 +37,7 @@ export function mountStudio(toggle,legacy) {
       <output data-status role="status"></output>
       <section data-board hidden>
         <h3 data-title></h3><p data-goal></p>
+        <details data-plan hidden><summary data-summary></summary><div data-links></div></details>
         <div class="tge-bar"><button data-save>手动存档</button><button data-read>读档</button><button data-again>重新开局</button>
         <label><input data-flavor type="checkbox"> 后台叙事</label></div>
         <div data-story aria-live="polite"></div>
@@ -36,6 +48,18 @@ export function mountStudio(toggle,legacy) {
     document.body.append(doc);
     const q=k=>doc.querySelector('[data-'+k+']');
     const ctx=()=>globalThis.SillyTavern.getContext();
+    const guide=()=>q('guide').textContent=q('mode').value==='auto'
+        ?'选择角色卡或填写世界设定。描述一个目标和获取资源的方式。可指定“必须制作、不要交易”。本地 Qwen 逐步编译，运行可离线。'
+        :'需要一位同住伙伴、一项共同任务和一个突发问题。';
+    q('mode').onchange=guide;
+    guide();
+    function progress() {
+        const auto=job?.profile==='auto';
+        const n=auto?autoSteps(job.completed):7;
+        q('progress').max=n+1;
+        q('progress').value=job?.completed.length||0;
+        return auto&&job.completed.length<2?'规划中':n;
+    }
     const db=globalThis.__TAURITAVERN__.api.extension.store;
     const key=id=>({namespace:'tavern-game-engine',table:'home_v1',key:id});
     async function read(id) {
@@ -48,7 +72,7 @@ export function mountStudio(toggle,legacy) {
     let busy=false, controller, narrator, game, selected, job;
     function lock(value) {
         busy=value;
-        for(const name of ['run','demo','resume','new','save','read','again','slots','load','card','source','hint','legacy'])
+        for(const name of ['run','demo','sample','use','mode','resume','new','save','read','again','slots','load','card','source','hint','legacy'])
             q(name).disabled=value;
         q('stop').hidden=!controller;
         q('game').inert=value;
@@ -85,13 +109,14 @@ export function mountStudio(toggle,legacy) {
     }
     function refreshJob() {
         q('resume').hidden=!job;
-        q('progress').value=job?.completed.length||0;
+        const total=progress();
         if(job) {
+            q('mode').value=job.profile||'household';guide();
             q('card').value=job.avatar;
             q('source').hidden=job.avatar!=='world';
             q('source').value=job.avatar==='world'?job.source:'';
             q('hint').value=job.preference;
-            note(job.name+' · '+job.completed.length+' / 7 · 试玩 '+job.history.length+' 步。续编使用已保存的原文。');
+            note(job.name+' · '+job.completed.length+' / '+total+' · 试玩 '+job.history.length+' 步。续编使用已保存的原文。');
             report(job.completed);
         }
     }
@@ -125,6 +150,17 @@ export function mountStudio(toggle,legacy) {
         q('board').hidden=false;q('setup').hidden=true;
         q('title').textContent=game.name;
         q('goal').textContent=pack.meta.goal;
+        q('plan').hidden=!pack.meta.modules;
+        if(pack.meta.modules) {
+            const {target,modules,edges}=pack.meta;
+            q('summary').textContent=[modes[target],...modules.map(id=>catalog[id])].join(' · ');
+            const rows=pack.meta.flow?.slice()||edges.map(({input,id,output})=>[input&&pack.fields[input].name,catalog[id]||modes[id],pack.fields[output].name].filter(Boolean).join(' → '));
+            for(const id of game.report.composition.removed||[]) rows.push('已排除'+catalog[id]+' · 核对偏好与目标后移除');
+            for(const item of game.report.composition.selected) rows.push(item.name+'　「'+item.quote+'」');
+            q('links').replaceChildren(...rows.map(text=>{
+                const p=document.createElement('p');p.textContent=text;return p;
+            }));
+        }
         report(game.report);
         const revision=state;
         const view=gameView(pack,state);
@@ -153,7 +189,7 @@ export function mountStudio(toggle,legacy) {
         if(log) q('game').append(log);
         if(state.status==='playing') {
             const bar=document.createElement('p');
-            bar.textContent='剩余 '+(48-state.tick)+' 小时 · '+objectiveGaps(pack,state).join(' · ')+(state.pending.length?' · 有 '+state.pending.length+' 项延迟结果待结算':'');
+            bar.textContent='剩余 '+((pack.meta.hours??48)-state.tick)+' 小时 · '+objectiveGaps(pack,state).join(' · ')+(state.pending.length?' · 有 '+state.pending.length+' 项延迟结果待结算':'');
             top.append(bar);
         }
     }
@@ -185,22 +221,36 @@ export function mountStudio(toggle,legacy) {
         const id='run-'+crypto.randomUUID();
         const seed=crypto.getRandomValues(new Uint32Array(1))[0]||1;
         const auto=await saveVersioned(pack,seed,[]);
+        // Verify exactly what TT will persist before creating a visible project.
+        await loadVersioned(JSON.parse(JSON.stringify(auto)));
         await write(id,{name,report:summary,auto,manual:null});
         await slots(id);
         await restore(id);
     }
     q('again').onclick=task(()=>publish(game.initial,game.name,game.report));
+    async function sample() {
+        const id=q('sample').value;
+        const file=id==='home'?'home-example':id==='port'?'port-example':'tea-example';
+        const res=await fetch(new URL('./'+file+'.json',import.meta.url));
+        if(!res.ok) throw Error('无法读取示例');
+        return res.json();
+    }
+    q('use').onclick=task(async()=>{
+        q('source').value=(await sample()).source;
+        q('mode').value=q('sample').value==='home'?'household':'auto';guide();
+        q('card').value='world';q('source').hidden=false;
+        q('hint').value='';
+        note('已载入世界设定，可编辑后重新编译。');
+    });
     q('demo').onclick=task(async()=>{
-        const [example,template]=await Promise.all(['home-example','life'].map(async file=>{
-            const r=await fetch(new URL('./'+file+'.json',import.meta.url));
-            if(!r.ok) throw Error('未找到示例数据');
-            return r.json();
-        }));
-        const {pack,report:summary,parts}=await compileWorld({...example,profile:'household',template});
+        const example=await sample();
+        const profile=q('sample').value==='home'?'household':'auto';
+        const template=profile==='household'?await (await fetch(new URL('./life.json',import.meta.url))).json():undefined;
+        const {pack,report:summary,parts}=await compileWorld({...example,profile,template});
         if(summary.status!=='ready') throw Error('示例校验失败');
         const review=await playReview(pack,{history:example.review.history});
         if(review.status!==example.review.status||review.tick!==example.review.tick) throw Error('示例回放不一致');
-        await publish(pack,'梧桐巷的合租日记',{...summary,parts,review,source:'本地 Qwen 编译产物回放'});
+        await publish(pack,pack.id==='home-v1'?'梧桐巷的合租日记':pack.meta.title,{...summary,parts,review,source:'本地 Qwen 编译产物回放'});
     });
     q('stop').onclick=()=>controller?.abort();
 
@@ -218,11 +268,11 @@ export function mountStudio(toggle,legacy) {
                 (await collectWorldSource(await cardContext(avatar))).source;
             if(!source||source.length>6000) throw Error('本模式需要 1 至 6000 字设定');
             const name=avatar==='world'?'合租生活':q('card').selectedOptions[0].textContent;
-            const next={version:1,model,avatar,name,source,preference:q('hint').value,completed:[],history:[],calls:0};
+            const next={version:2,profile:q('mode').value,model,avatar,name,source,preference:q('hint').value,completed:[],history:[],calls:0};
             await write('checkpoint',next);
             job=next;refreshJob();
         }
-        if(!job||job.version!==1||job.model!==model) throw Error('编译版本或模型发生变化，请新建任务');
+        if(!job||![1,2].includes(job.version)||job.model!==model) throw Error('编译版本或模型发生变化，请新建任务');
         controller=new AbortController();
         const signal=controller.signal;
         lock(true);
@@ -232,13 +282,17 @@ export function mountStudio(toggle,legacy) {
             const next={...job,...changes};
             await write('checkpoint',next);
             job=next;
-            q('progress').value=job.completed.length;
+            progress();
             report(job.completed);
         };
-        const res=await fetch(new URL('./life.json',import.meta.url),{signal});
-        if(!res.ok) throw Error('无法读取生活模拟模板');
-        const template=await res.json();
-        const result=await compileWorld({...job,profile:'household',template,request,signal,onProgress,
+        const profile=job.profile||'household';
+        let template;
+        if(profile==='household') {
+            const res=await fetch(new URL('./life.json',import.meta.url),{signal});
+            if(!res.ok) throw Error('无法读取生活模拟模板');
+            template=await res.json();
+        }
+        const result=await compileWorld({...job,profile,template,request,signal,onProgress,
             checkpoint:completed=>checkpoint({completed})});
         report(result.report);
         if(result.report.status!=='ready') throw Error('未通过独立校验 · '+result.report.reasons.join('、'));
@@ -246,10 +300,10 @@ export function mountStudio(toggle,legacy) {
             checkpoint:history=>checkpoint({history})});
         signal.throwIfAborted();
         const summary={...result.report,review,parts:result.parts,model,calls:job.calls};
-        await publish(result.pack,job.name,summary);
+        await publish(result.pack,profile==='auto'?result.pack.meta.title:job.name,summary);
         await db.deleteJson(key('checkpoint'));
         job=null;
-        q('progress').value=8;
+        q('progress').value=q('progress').max;
         note('编译通过 · '+summary.quality.seeds+' 个种子 · 独立试玩 '+review.history.length+' 步'+(review.status==='won'?'达成目标':'到期未达标')+' · 已存为新项目');
     }
     q('run').onclick=task(()=>start(false));

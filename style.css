@@ -55,3 +55,7 @@
 #tge-studio .tge-history p+p::before {content:'　›　';color:#88ae9e}
 #tge-studio .tge-content {padding:12px 18px 24px}
 @media(max-width:520px) {#tge-studio .tge-content {padding:10px} #tge-studio .tge-hud {grid-template-columns:repeat(2,1fr)}}
+#tge-studio [data-plan] {margin:6px 0 10px}
+#tge-studio [data-links] {display:grid;grid-template-columns:repeat(auto-fit,minmax(184px,1fr));gap:4px;background:#101817;padding:10px;border-radius:8px}
+#tge-studio [data-links] p {font-size:13px;line-height:1.45;margin:0}
+#tge-studio [data-card],#tge-studio [data-mode] {color:#e6f3ee!important;background:#13211e!important}

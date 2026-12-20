@@ -1,0 +1,80 @@
+{
+  "source": "潮汐修船所。风暴后，修船匠要在四十小时内修复防潮闸门。独自从船坞往返搁浅区，冒着涨潮的风险搜集废铁；回到船坞将废铁加工成铆钉，用铆钉分段修建闸门。半途会遇到突发的潮水，决定抢救物资还是退回高处。没有货币和商人。",
+  "completed": [
+    {
+      "target": "build",
+      "title": "潮汐修船所",
+      "goal": "抢修防潮闸门",
+      "quote": "修船匠要在四十小时内修复防潮闸门",
+      "hours": 40,
+      "size": 3
+    },
+    {
+      "picks": [
+        {
+          "id": "travel",
+          "quote": "独自从船坞往返搁浅区"
+        },
+        {
+          "id": "gather",
+          "quote": "冒着涨潮的风险搜集废铁"
+        },
+        {
+          "id": "craft",
+          "quote": "回到船坞将废铁加工成铆钉"
+        },
+        {
+          "id": "incident",
+          "quote": "决定抢救物资还是退回高处"
+        }
+      ],
+      "removed": []
+    },
+    {
+      "rest": "暂避风浪",
+      "stock": "废铁",
+      "product": "铆钉",
+      "craft": "锻打铆钉"
+    },
+    {
+      "build": "修建闸门"
+    },
+    {
+      "gather": "搜集废铁",
+      "risk": "遭遇潮水",
+      "chance": 35
+    },
+    {
+      "home": "船坞",
+      "site": "搁浅区"
+    },
+    {
+      "incident": "潮水突袭",
+      "quick": "抢救物资",
+      "slow": "加固堤岸"
+    }
+  ],
+  "review": {
+    "seed": 104729,
+    "status": "won",
+    "tick": 31,
+    "history": [
+      "move_0_1",
+      "gen_gather",
+      "gen_gather",
+      "gen_turn_choice_0",
+      "gen_gather",
+      "move_1_0",
+      "craft",
+      "move_0_1",
+      "move_1_0",
+      "recover",
+      "build",
+      "craft",
+      "craft",
+      "craft",
+      "build",
+      "build"
+    ]
+  }
+}
