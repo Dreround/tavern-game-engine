@@ -133,7 +133,7 @@ export function mountStudio(toggle,legacy) {
         toggle.innerHTML='<i class="fa-fw fa-solid fa-dice extensionsMenuExtensionButton"></i><span>游戏工坊</span>';
         host.append(toggle);
     }
-    const openStudio=async()=>{
+    const openStudio=async(avatar)=>{
         legacy.hidden=true;
         if(!doc.open)doc.showModal();
         if(busy) return;
@@ -142,17 +142,54 @@ export function mountStudio(toggle,legacy) {
             await slots(selected);
             job=await read('checkpoint');
             if(job&& !q('setup').hidden) refreshJob();
+            if(typeof avatar==='string' && avatar){
+                narrator?.abort();
+                q('board').hidden=true;q('setup').hidden=false;
+                q('mode').value='designer';guide();
+                q('card').value=avatar;q('source').hidden=true;
+                q('hint').value='';q('run').textContent='开始编译';
+                note(job?'已有未完成任务，开始编译前需确认替换。':'已选择角色卡，可开始编译。');
+            }
         })();
     };
-    toggle.onclick=openStudio;
-    const launcher=document.createElement('button');
-    launcher.id='tge-global-launcher';
-    launcher.type='button';
-    launcher.textContent='游戏工坊';
-    launcher.setAttribute('aria-label','打开游戏工坊');
-    Object.assign(launcher.style,{position:'fixed',right:'12px',top:'72px',zIndex:'1000',padding:'6px 10px',borderRadius:'8px'});
-    launcher.onclick=openStudio;
-    document.body.append(launcher);
+    toggle.onclick=()=>openStudio();
+    function mountEntries(){
+        const nav=document.querySelector('#top-settings-holder');
+        if(nav&&!document.getElementById('tge-nav-entry')){
+            const holder=document.createElement('div');
+            holder.id='tge-nav-entry';holder.className='drawer';
+            const header=document.createElement('div');
+            header.className='drawer-header';
+            const button=document.createElement('button');
+            button.type='button';button.className='drawer-icon fa-solid fa-dice fa-fw closedIcon';
+            button.title='游戏工坊';button.setAttribute('aria-label','游戏工坊');
+            Object.assign(button.style,{background:'transparent',border:'0',color:'inherit',cursor:'pointer'});
+            button.onclick=()=>openStudio();
+            header.append(button);holder.append(header);
+            const right=document.querySelector('#rightNavHolder');
+            if(right?.parentElement===nav)nav.insertBefore(holder,right);else nav.append(holder);
+        }
+        const anchor=document.querySelector('#advanced_div');
+        if(anchor&&!document.getElementById('tge-character-entry')){
+            const button=document.createElement('button');
+            button.id='tge-character-entry';button.type='button';
+            button.className='menu_button fa-solid fa-dice';
+            button.title='从当前角色卡创建游戏';button.setAttribute('aria-label',button.title);
+            button.onclick=()=>{
+                const context=ctx(),avatar=context.characters?.[context.characterId]?.avatar;
+                if(avatar)openStudio(avatar);else openStudio();
+            };
+            anchor.after(button);
+        }
+    }
+    mountEntries();
+    if(!document.getElementById('tge-nav-entry')||!document.getElementById('tge-character-entry')){
+        const observer=new MutationObserver(()=>{
+            mountEntries();
+            if(document.getElementById('tge-nav-entry')&&document.getElementById('tge-character-entry'))observer.disconnect();
+        });
+        observer.observe(document.body,{childList:true,subtree:true});
+    }
     q('close').onclick=()=>doc.close();
     q('legacy').onclick=()=>{doc.close();legacy.hidden=false};
     q('card').onchange=()=>q('source').hidden=q('card').value!=='world';
