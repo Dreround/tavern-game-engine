@@ -101,3 +101,5 @@ AI 增量编译：src/patch-compiler.mjs 接收自然语言、当前规则及状
 快速运行AI：自然语言行动入口仅允许匹配合法行动ID，无法匹配则澄清；引擎先结算并记日志，模型再根据事实叙事，失败回退。事实面板保留真实数值。真实Qwen未测，叙事语义尚无自动事实校验。测试 node src/test-runtime-ai.mjs。
 
 通用空间基础：src/spatial.mjs 将地点图编译为普通DSL字段、移动行动、地点条件；支持有向道路、耗时、资源效果、地点行动/事件及起点可达性检查。现有模板不变，空间包可通过spatialPack构建；酒馆显示当前位置。尚未接入AI地图生成、NPC位置或地图编辑。测试 node src/test-spatial.mjs。
+
+空间实体：map.entities 按模板指定 start 与 local（默认true）；NPC拥有独立location，同地点才允许目标行动。周期行为可指定 from/destination，经道路验证后编译为位置变化。测试 node src/test-spatial-entities.mjs。NPC移动目前为周期瞬时变化，不模拟道路耗时/成本。
