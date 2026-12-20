@@ -75,6 +75,6 @@ export function evaluateQuality(input,{seeds=30,maxSteps=200,signal}={}){
  }catch(e){if(signal?.aborted)throw e;errors.push({seed,message:String(e.message).slice(0,200)})}
  }
  const neverLegal=p.actions.filter(a=>!seen.has(a.id)).map(a=>a.id),neverUsed=p.actions.filter(a=>!used.has(a.id)).map(a=>a.id),unseenEvents=p.events.filter(e=>e.id&&!events.has(e.id)).map(e=>e.id);
- const warnings=[];if(!wins)warnings.push('no observed win');if(wins===seeds)warnings.push('all runs won');if(neverLegal.length)warnings.push('unobserved legal actions');if(unseenEvents.length)warnings.push('unobserved named events');
- return {...(observed?{observed,repeatedWins:[...repeatedWins]}:{}),seeds,wins,losses,unfinished,errors,strategies,winningRoutes:routes.size,choiceRate:decisions?choices/decisions:0,actionCoverage:used.size/p.actions.length,neverLegal,neverUsed,unseenEvents,warnings,passed:!errors.length&&!unfinished};
+ const open=p.meta?.lifecycle==='open';const warnings=[];if(!open&&!wins)warnings.push('no observed win');if(!open&&wins===seeds)warnings.push('all runs won');if(neverLegal.length)warnings.push('unobserved legal actions');if(unseenEvents.length)warnings.push('unobserved named events');
+ return {...(observed?{observed,repeatedWins:[...repeatedWins]}:{}),seeds,wins,losses,unfinished,errors,strategies,winningRoutes:routes.size,choiceRate:decisions?choices/decisions:0,actionCoverage:used.size/p.actions.length,neverLegal,neverUsed,unseenEvents,warnings,passed:!errors.length&&(open?unfinished>0:!unfinished)};
 }
