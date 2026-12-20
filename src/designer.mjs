@@ -8,7 +8,8 @@ export function designSteps(parts) {
     return 5+(menu?.actions?.length||0)+(menu?.events?.length||0);
 }
 function readDesign(v,material) {
-    object(v,['title','fun','loop','goal','mechanics','unit','duration','places']);
+    object(v,['title','fun','loop','goal','mechanics','unit','duration','places','lifecycle']);
+    check(v.lifecycle===undefined||['open','finite'].includes(v.lifecycle),'生命周期无效');
     for(const k of ['title','fun','loop','goal','unit']) textValue(v[k],k,k==='unit'?8:120);
     integer(v.duration,4,180,'duration');
     check(Array.isArray(v.mechanics)&&v.mechanics.length>=1&&v.mechanics.length<=4,'提供1至4条机制说明');
@@ -43,7 +44,7 @@ function diagnose(data,seeds,signal) {
         const writes=[...pack.actions,...pack.events].some(a=>
             [...a.effects,...(a.delayed||[]).flatMap(d=>d.effects)].some(x=>x.field===key));
         const reads=[...pack.actions,...pack.events].some(a=>a.when.some(c=>c.field===key))||
-            pack.win.some(c=>c.field===key);
+            [...pack.win,...(pack.meta.milestones||[])].some(c=>c.field===key);
         const range=report.quality.observed[key];
         if(!writes||range?.every(n=>n===data.fields[i].start)) mustChange.push(name);
         if(!reads) mustTest.push(name);
@@ -170,9 +171,9 @@ export async function compileDesign({source,preference='',request,completed=[],c
             v.refs.every(n=>Number.isInteger(n)&&Object.hasOwn(spans,n)),'refs 需要有效的片段整数编号');
         return {premise:textValue(v.premise,'premise',160),quotes:v.refs.map(n=>spans[n])};
     },240);
-    const design=await collect('核心乐趣与玩法设计',prompts.design+(gameplayPlan?' 依据全局设计方案，优先实现系统联动与阶段解锁；机制最多4条。':'') ,premise,
+    const design=await collect('核心乐趣与玩法设计',prompts.design+(gameplayPlan?' 依据全局设计方案，增加 lifecycle 键，open 表示持续发展，finite 表示限时挑战；open 的 duration 仅为设计及试玩时间预算，不是终局期限。机制最多4条。':'') ,premise,
         v=>readDesign(v,source+'\n'+preference),420);
-    const {goals,indicators}=await collect('目标与失败条件',prompts.goals,{design},v=>{
+    const {goals,indicators}=await collect('目标与失败条件',prompts.goals+(design.lifecycle==='open'?' 本局无超时失败，win 是阶段目标而非结束条件，lose 仅用于不可恢复失败。':''),{design},v=>{
         object(v,['win','lose']);
         check(Array.isArray(v.win)&&v.win.length&&v.win.length<=3&&Array.isArray(v.lose??[])&&(v.lose??[]).length<=2,'需要一到三个胜利条件');
         const indicators=[];
@@ -202,7 +203,7 @@ export async function compileDesign({source,preference='',request,completed=[],c
     const read=rulesFor(design,fields,menu);
     const actions=[],events=[];
     const location=design.places.length?locationHelp:'';
-    const brief={fields_name_start_cap_use:labels,goals,menu,duration:design.duration,unit:design.unit,places:design.places,loop:design.loop};
+    const brief={fields_name_start_cap_use:labels,goals,menu,duration:design.duration,lifecycle:design.lifecycle,unit:design.unit,places:design.places,loop:design.loop};
     for(const [i,name] of menu.actions.entries()) {
         const earlier=actions.map((a,j)=>[menu.actions[j],a.when,a.delta,a.pay,a.set]);
         const rule=await collect('行动 · '+name,(gameplayPlan?prompts.action.replace('负责推进目标的行动每次至少能填补约四分之一差距，','按阶段设计收益与成长速度，'):prompts.action)+(gameplayPlan?' 可选 set:{字段名:整数} 用于阶段转换、技能解锁或状态重置；不可与 delta/pay 重复。使用 when 让成长解锁新行动。':'')+location+compareHelp+(i===0?'建议首项开局可执行，cost 为1，when 为空数组，无 pay。':''),
