@@ -19,16 +19,6 @@ export function mountStudio(toggle,legacy) {
     <section class="tge-content">
       <div class="tge-bar"><select data-slots aria-label="已编译项目"></select><button data-load>继续游戏</button><button data-new>新建</button></div>
       <section data-setup>
-         <div class="tge-bar">
-          <select data-sample aria-label="离线示例">
-            <option value="flowers">花摊倒计时 · AI 自主设计</option>
-            <option value="music">留白指挥 · AI 自主设计</option>
-            <option value="port">潮汐修船所 · 搜集与建设</option>
-            <option value="tea">街角茶铺 · 采购与交付</option>
-            <option value="home">梧桐巷 · 合租生活</option>
-          </select>
-          <button data-demo>直接试玩</button><button data-use>载入设定</button>
-        </div>
         <h3>从设定生成</h3>
         <label>编译方式<select data-mode><option value="designer">AI 自主设计 · 按世界观创作规则</option><option value="auto">模块组合 · 按设定选择机制</option><option value="household">合租生活 · 48 小时</option></select></label>
         <p data-guide></p>
@@ -85,7 +75,7 @@ export function mountStudio(toggle,legacy) {
     let busy=false, controller, narrator, game, selected, job;
     function lock(value) {
         busy=value;
-        for(const name of ['run','demo','sample','use','mode','resume','new','save','read','again','slots','load','card','source','hint','legacy'])
+        for(const name of ['run','mode','resume','new','save','read','again','slots','load','card','source','hint','legacy'])
             q(name).disabled=value;
         q('stop').hidden=!controller;
         q('game').inert=value;
@@ -143,9 +133,9 @@ export function mountStudio(toggle,legacy) {
         toggle.innerHTML='<i class="fa-fw fa-solid fa-dice extensionsMenuExtensionButton"></i><span>游戏工坊</span>';
         host.append(toggle);
     }
-    toggle.onclick=async()=>{
+    const openStudio=async()=>{
         legacy.hidden=true;
-        doc.showModal();
+        if(!doc.open)doc.showModal();
         if(busy) return;
         await task(async()=>{
             cards();
@@ -154,6 +144,15 @@ export function mountStudio(toggle,legacy) {
             if(job&& !q('setup').hidden) refreshJob();
         })();
     };
+    toggle.onclick=openStudio;
+    const launcher=document.createElement('button');
+    launcher.id='tge-global-launcher';
+    launcher.type='button';
+    launcher.textContent='游戏工坊';
+    launcher.setAttribute('aria-label','打开游戏工坊');
+    Object.assign(launcher.style,{position:'fixed',right:'12px',top:'72px',zIndex:'1000',padding:'6px 10px',borderRadius:'8px'});
+    launcher.onclick=openStudio;
+    document.body.append(launcher);
     q('close').onclick=()=>doc.close();
     q('legacy').onclick=()=>{doc.close();legacy.hidden=false};
     q('card').onchange=()=>q('source').hidden=q('card').value!=='world';
@@ -256,32 +255,6 @@ export function mountStudio(toggle,legacy) {
         await restore(id);
     }
     q('again').onclick=task(()=>publish(game.initial,game.name,game.report));
-    async function sample() {
-        const id=q('sample').value;
-        if(!/^[a-z]+$/.test(id)) throw Error('无效示例');
-        const file=id+'-example';
-        const res=await fetch(new URL('./'+file+'.json',import.meta.url));
-        if(!res.ok) throw Error('无法读取示例');
-        return res.json();
-    }
-    q('use').onclick=task(async()=>{
-        const example=await sample();
-        q('source').value=example.source;
-        q('mode').value=example.profile||(q('sample').value==='home'?'household':'auto');guide();
-        q('card').value='world';q('source').hidden=false;
-        q('hint').value=example.preference||'';
-        note('已载入世界设定，可编辑后重新编译。');
-    });
-    q('demo').onclick=task(async()=>{
-        const example=await sample();
-        const profile=example.profile||(q('sample').value==='home'?'household':'auto');
-        const template=profile==='household'?await (await fetch(new URL('./life.json',import.meta.url))).json():undefined;
-        const {pack,report:summary,parts}=await compileWorld({...example,profile,template});
-        if(summary.status!=='ready') throw Error('示例校验失败');
-        const review=await playReview(pack,{history:example.review.history});
-        if(review.status!==example.review.status||review.tick!==example.review.tick) throw Error('示例回放不一致');
-        await publish(pack,pack.id==='home-v1'?'梧桐巷的合租日记':pack.meta.title,{...summary,parts,review,source:'本地 Qwen 编译产物回放'});
-    });
     q('stop').onclick=()=>controller?.abort();
 
     async function start(resume) {
