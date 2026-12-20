@@ -47,6 +47,8 @@ export function mountStudio(toggle,legacy) {
       </section>
       <details><summary>编译记录与试玩报告</summary><pre data-report></pre></details>
     </section>`;
+    for(const button of doc.querySelectorAll('button'))button.classList.add('menu_button');
+    for(const field of doc.querySelectorAll('textarea,select'))field.classList.add('text_pole');
     let drawerToggle,drawerApi;
     const closeStudio=()=>{if(drawerApi)drawerApi.setTopLevelDrawerOpen(doc,false)};
     const q=k=>doc.querySelector('[data-'+k+']');
