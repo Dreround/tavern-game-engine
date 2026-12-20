@@ -12,8 +12,8 @@ import {cardContext,checkConnection,ttRequest} from './tt-local.mjs';
 
 export function mountStudio(toggle,legacy) {
     const host=document.querySelector('#extensionsMenu');
-    const doc=document.createElement('dialog');
-    doc.id='tge-studio';
+    const doc=document.createElement('div');
+    doc.id='tge-studio';doc.className='drawer-content closedDrawer';
     doc.innerHTML=`
     <header><strong>游戏工坊</strong><button data-legacy>原版面板</button><button data-close>关闭</button></header>
     <section class="tge-content">
@@ -47,7 +47,8 @@ export function mountStudio(toggle,legacy) {
       </section>
       <details><summary>编译记录与试玩报告</summary><pre data-report></pre></details>
     </section>`;
-    document.body.append(doc);
+    let drawerToggle,drawerApi;
+    const closeStudio=()=>{if(drawerApi)drawerApi.setTopLevelDrawerOpen(doc,false)};
     const q=k=>doc.querySelector('[data-'+k+']');
     const ctx=()=>globalThis.SillyTavern.getContext();
     q('principles').textContent=principles;
@@ -142,7 +143,12 @@ export function mountStudio(toggle,legacy) {
     }
     const openStudio=async(avatar)=>{
         legacy.hidden=true;
-        if(!doc.open)doc.showModal();
+        if(!drawerToggle)return;
+        if(!drawerApi)drawerApi=await import('/scripts/drawers.js');
+        if(!drawerApi.isTopLevelDrawerOpen(doc)){
+            const {doNavbarIconClick}=await import('/script.js');
+            await doNavbarIconClick.call(drawerToggle);
+        }
         if(busy) return;
         await task(async()=>{
             cards();
@@ -166,13 +172,17 @@ export function mountStudio(toggle,legacy) {
             const holder=document.createElement('div');
             holder.id='tge-nav-entry';holder.className='drawer';
             const header=document.createElement('div');
-            header.className='drawer-header';
-            const button=document.createElement('button');
-            button.type='button';button.className='drawer-icon fa-solid fa-dice fa-fw closedIcon';
+            header.className='drawer-toggle';drawerToggle=header;
+            const button=document.createElement('div');
+            button.className='drawer-icon fa-solid fa-gamepad fa-fw closedIcon';
+            button.setAttribute('role','button');button.tabIndex=0;
             button.title='游戏工坊';button.setAttribute('aria-label','游戏工坊');
-            Object.assign(button.style,{background:'transparent',border:'0',color:'inherit',cursor:'pointer'});
-            button.onclick=()=>openStudio();
-            header.append(button);holder.append(header);
+            header.onclick=async()=>{
+                if(!drawerApi)drawerApi=await import('/scripts/drawers.js');
+                if(drawerApi.isTopLevelDrawerOpen(doc))closeStudio();else await openStudio();
+            };
+            button.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();header.click()}};
+            header.append(button);holder.append(header,doc);
             const right=document.querySelector('#rightNavHolder');
             if(right?.parentElement===nav)nav.insertBefore(holder,right);else nav.append(holder);
         }
@@ -197,7 +207,7 @@ export function mountStudio(toggle,legacy) {
         });
         observer.observe(document.body,{childList:true,subtree:true});
     }
-    q('close').onclick=()=>doc.close();
+    q('close').onclick=()=>closeStudio();
     q('legacy').onclick=()=>{doc.close();legacy.hidden=false};
     let prefController, prefMode, prefOriginal, prefSnapshot;
     const prefNote=msg=>{q('pref-status').textContent=msg};
