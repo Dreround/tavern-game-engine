@@ -37,7 +37,7 @@ function reference(list,name,what) {
 export function readFields(data) {
     object(data,['fields']);
     const {fields}=data;
-    check(Array.isArray(fields)&&fields.length>=1&&fields.length<=8,'须提供1至8项字段');
+    check(Array.isArray(fields)&&fields.length>=1&&fields.length<=24,'须提供1至24项字段');
     const used=new Set();
     return fields.map(f=>{
         object(f,['name','start','cap','hidden','use']);
