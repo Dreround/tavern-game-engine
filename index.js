@@ -1,3 +1,4 @@
+import {integratedSurvival} from './src/integrated-survival.mjs';
 import {questView} from './src/quest.mjs';
 import {inventoryView} from './src/inventory.mjs';
 import {currentLocation} from './src/spatial.mjs';
@@ -14,7 +15,7 @@ function mount(){
  const panel=document.createElement('section');panel.id='tge-panel';panel.hidden=true;const toggle=document.createElement('button');toggle.id='tge-toggle';toggle.textContent='游戏引擎';toggle.onclick=()=>panel.hidden=!panel.hidden;document.body.append(toggle,panel);
  const add=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;panel.append(e);return e};
  add('h2','游戏引擎 · 实验版');const status=add('p','使用当前角色生成游戏');const preference=add('textarea','');preference.placeholder='玩法提示词（可选）';preference.maxLength=2000;
- const start=add('button','开始末日求生'),generate=add('button','一键生成'),cancel=add('button','取消编译'),save=add('button','存档'),load=add('button','读档');
+ const integrated=add('button','医疗救援参考游戏'),start=add('button','开始末日求生'),generate=add('button','一键生成'),cancel=add('button','取消编译'),save=add('button','存档'),load=add('button','读档');
  const mode=add('button','进入设计模式'),design=add('textarea',''),upgrade=add('button','应用玩法扩展');design.placeholder='例如：探索医院时触发救援任务';design.maxLength=2000;design.hidden=upgrade.hidden=true;
  const rollback=add('button','回滚最近规则版本');rollback.hidden=true;
  const intent=add('textarea','');intent.placeholder='描述你要执行的单一行动';intent.maxLength=2000;const send=add('button','执行自然语言行动'),story=add('pre','');
@@ -35,6 +36,7 @@ function mount(){
  generate.onclick=()=>run(async(token)=>{const ctx=context(),source=characterSource(ctx),request=tavernRequest(ctx),pref=preference.value;controller=new AbortController();try{const selection=await selectGenre({source,preference:pref,request,signal:controller.signal});const r=await fetch(new URL('./src/'+selection.genre+'.json',import.meta.url));if(!r.ok)throw Error('模板加载失败');const result=await compileWorld({source,preference:pref,template:await r.json(),request,signal:controller.signal,onProgress:e=>status.textContent=e.detail});if(controller.signal.aborted)throw Error('cancelled');guard(token);init(result.pack);status.textContent=(result.fallback||selection.fallback)?'生成完成（模板回退）':'生成完成（名称适配）'}finally{controller=null}});
  upgrade.onclick=()=>run(async(token)=>{if(!designMode||!s)throw Error('请先开始游戏并进入设计模式');const scope=key();controller=new AbortController();try{const result=await generatePatch({initial,seed:s.seed,journal,instruction:design.value,request:tavernRequest(context()),signal:controller.signal,onProgress:e=>status.textContent=e.stage+' '+(e.attempt||'')+' '+(e.error||'')});if(controller.signal.aborted||scope!==key())throw Error('取消或聊天已切换');guard(token);p=result.pack;s=result.state;journal=result.journal;render();status.textContent='扩展成功：'+result.report.runs+'局模拟通过'}finally{controller=null}});
  rollback.onclick=()=>run(()=>{if(!designMode||!s)throw Error('请进入设计模式');if(!globalThis.confirm('回滚将撤销最近一次规则修改及其后所有行动，是否继续？'))return;const r=rollbackVersion(initial,s.seed,journal);p=r.pack;s=r.state;journal=r.journal;render();status.textContent='已回滚，撤销 '+r.discarded+' 条记录'});
+ integrated.onclick=()=>run(token=>{guard(token);init(compile(integratedSurvival()));status.textContent='医疗救援参考游戏已启动'});
  start.onclick=()=>run(async(token)=>{const r=await fetch(new URL('./src/survival.json',import.meta.url));if(!r.ok)throw Error('模板加载失败');const pack=compile(await r.json());guard(token);init(pack)});
  save.onclick=()=>run(async(token)=>{if(!s)throw Error('无游戏');const scope=key();const d=await saveVersioned(initial,s.seed,journal);if(scope!==key())throw Error('聊天已切换');guard(token);localStorage.setItem(scope,JSON.stringify(d));status.textContent='V5 已保存'});
  load.onclick=()=>run(async(token)=>{const scope=key(),raw=localStorage.getItem(scope);let d;if(raw)d=await loadVersioned(JSON.parse(raw));else{throw Error('当前聊天无V5存档；旧V4存档保留，暂不自动迁移')}if(scope!==key())throw Error('聊天已切换');guard(token);p=d.pack;s=d.state;initial=d.initial;journal=d.journal;render();status.textContent='V5 已读取'});
