@@ -427,6 +427,13 @@
           "attribute": "health",
           "value": 30
         }
+      ],
+      "entityWhen": [
+        {
+          "field": "health",
+          "op": "lte",
+          "value": 99
+        }
       ]
     },
     {
@@ -441,6 +448,13 @@
           "template": "survivor",
           "attribute": "trust",
           "value": 10
+        }
+      ],
+      "entityWhen": [
+        {
+          "field": "trust",
+          "op": "lte",
+          "value": 99
         }
       ]
     }
@@ -671,7 +685,66 @@
           "max": 100,
           "initial": 20
         }
-      }
+      },
+      "behaviors": [
+        {
+          "name": "自主进食",
+          "every": 6,
+          "priority": 10,
+          "when": [
+            {
+              "field": "food",
+              "op": "gte",
+              "value": 1
+            }
+          ],
+          "entityWhen": [
+            {
+              "field": "health",
+              "op": "lte",
+              "value": 85
+            }
+          ],
+          "effects": [
+            {
+              "op": "add",
+              "field": "food",
+              "value": -1
+            },
+            {
+              "op": "entityAdd",
+              "template": "survivor",
+              "attribute": "health",
+              "value": 10
+            }
+          ]
+        },
+        {
+          "name": "协助搜集材料",
+          "every": 6,
+          "priority": 5,
+          "when": [],
+          "entityWhen": [
+            {
+              "field": "trust",
+              "op": "gte",
+              "value": 40
+            },
+            {
+              "field": "health",
+              "op": "gte",
+              "value": 60
+            }
+          ],
+          "effects": [
+            {
+              "op": "add",
+              "field": "materials",
+              "value": 1
+            }
+          ]
+        }
+      ]
     }
   }
 }
