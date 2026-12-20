@@ -656,6 +656,48 @@
       ],
       "chance": 50,
       "name": "夜间袭击"
+    },
+    {
+      "id": "signal",
+      "name": "收到幸存者无线电求救",
+      "when": [
+        {
+          "field": "hour",
+          "op": "gte",
+          "value": 16
+        }
+      ],
+      "chance": 20,
+      "maxTriggers": 1,
+      "effects": []
+    },
+    {
+      "id": "cache",
+      "name": "根据无线电线索发现补给",
+      "requires": [
+        "signal"
+      ],
+      "when": [
+        {
+          "field": "hour",
+          "op": "gte",
+          "value": 24
+        }
+      ],
+      "chance": 25,
+      "maxTriggers": 1,
+      "effects": [
+        {
+          "op": "add",
+          "field": "food",
+          "value": 2
+        },
+        {
+          "op": "add",
+          "field": "bottles",
+          "value": 2
+        }
+      ]
     }
   ],
   "win": [
