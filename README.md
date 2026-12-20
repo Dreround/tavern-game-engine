@@ -129,3 +129,5 @@ AI 增量编译：src/patch-compiler.mjs 接收自然语言、当前规则及状
 一键编译自动执行质量评价与有限修复，返回 report（ready/warning/partial、质量指标、修复记录、阶段记录），酒馆面板显示报告。回退时只评价不修复；报告暂不随存档持久化。
 
 本地模型验收（开发工具，非插件依赖）：设置 TGE_ENDPOINT=http://127.0.0.1:8000/v1/chat/completions、TGE_MODEL 为实际模型名，运行 node scripts/model-benchmark.mjs。输出 model-benchmark-report.json，检查 JSON、完整慢编译（含质量修复能力）、意图、回放及调用耗时。仅允许回环地址，远程模型可使用本地隧道。TGE_JSON=1 启用 JSON 模式。
+
+插件模型连接改为显式本地回环 OpenAI 兼容接口及模型名称，提供连接诊断；不再使用酒馆当前模型自动路由。推理服务需允许酒馆页面的 CORS 请求；远程部署需本地隧道。回环代理自身是否转发云端无法验证。
