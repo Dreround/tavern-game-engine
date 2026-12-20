@@ -103,3 +103,5 @@ AI 增量编译：src/patch-compiler.mjs 接收自然语言、当前规则及状
 通用空间基础：src/spatial.mjs 将地点图编译为普通DSL字段、移动行动、地点条件；支持有向道路、耗时、资源效果、地点行动/事件及起点可达性检查。现有模板不变，空间包可通过spatialPack构建；酒馆显示当前位置。尚未接入AI地图生成、NPC位置或地图编辑。测试 node src/test-spatial.mjs。
 
 空间实体：map.entities 按模板指定 start 与 local（默认true）；NPC拥有独立location，同地点才允许目标行动。周期行为可指定 from/destination，经道路验证后编译为位置变化。测试 node src/test-spatial-entities.mjs。NPC移动目前为周期瞬时变化，不模拟道路耗时/成本。
+
+库存基础：src/inventory.mjs 将物品、仓库、重量容量、有限库存、配方及固定数量转移编译为DSL；inventoryView提供展示数据。现有模板未默认启用。直接修改库存字段的热补丁尚未受专门保护，暂不用于AI热更新。装备、动态实体库存、交易定价及区域恢复待开发。测试 node src/test-inventory.mjs。
