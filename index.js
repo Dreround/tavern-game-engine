@@ -1,15 +1,28 @@
 import {compile,create,legal,step} from './src/engine.mjs';
-import {saveGame,loadGame} from './src/save.mjs';
+import {saveVersioned,loadVersioned} from './src/versioned-save.mjs';
+import {generatePatch} from './src/patch-compiler.mjs';
 import {compileWorld} from './src/compiler.mjs';
 import {characterSource,tavernRequest} from './src/tavern-adapter.mjs';
 import {selectGenre} from './src/genre.mjs';
 function mount(){
-if(document.getElementById('tge-panel'))return;
-const panel=document.createElement('section');panel.id='tge-panel';panel.hidden=true;const toggle=document.createElement('button');toggle.id='tge-toggle';toggle.textContent='游戏引擎';toggle.onclick=()=>panel.hidden=!panel.hidden;document.body.append(toggle,panel);
-const add=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;panel.append(e);return e};add('h2','游戏引擎 · 实验版');const status=add('p','使用当前角色生成游戏');const preference=add('textarea','');preference.placeholder='玩法提示词（可选）：例如末日基地经营、生活模拟';preference.maxLength=2000;const start=add('button','开始末日求生');const generate=add('button','一键生成');const cancel=add('button','取消生成');let controller;const save=add('button','存档');const load=add('button','读档');const stats=add('pre','');const actions=add('div','');let p,s,busy=false;
-function render(){stats.textContent=JSON.stringify({status:s.status,values:s.values,entities:s.entities,relations:s.relations,events:s.eventState},null,2);actions.replaceChildren(...legal(p,s).map(a=>{const b=document.createElement('button');b.textContent=a.name;b.onclick=()=>run(()=>{s=step(p,s,a.id);render()});return b}))}
-async function run(fn){if(busy)return;busy=true;try{await fn()}catch(e){status.textContent=e.message}finally{busy=false}}
-generate.onclick=()=>run(async()=>{const ctx=globalThis.SillyTavern?.getContext();const source=characterSource(ctx);const request=tavernRequest(ctx);controller=new AbortController();try{status.textContent='识别玩法';const selection=await selectGenre({source,preference:preference.value,request,signal:controller.signal});const r=await fetch(new URL('./src/'+selection.genre+'.json',import.meta.url));if(!r.ok)throw Error('模板加载失败');const result=await compileWorld({source,preference:preference.value,template:await r.json(),request,signal:controller.signal,onProgress:e=>status.textContent=e.detail});p=result.pack;s=create(p);render();status.textContent=(result.fallback||selection.fallback)?'生成完成（模板回退）':'生成完成（行动名称适配）'}finally{controller=null}});cancel.onclick=()=>controller?.abort();
-start.onclick=()=>run(async()=>{const r=await fetch(new URL('./src/survival.json',import.meta.url));if(!r.ok)throw Error('模板加载失败');p=compile(await r.json());s=create(p);render()});save.onclick=()=>run(async()=>{if(!s)throw Error('无游戏');localStorage.setItem('tge-extension-v4',JSON.stringify(await saveGame(p,s)));status.textContent='已保存'});load.onclick=()=>run(async()=>{const d=await loadGame(JSON.parse(localStorage.getItem('tge-extension-v4')));p=d.pack;s=d.state;render()});
+ if(document.getElementById('tge-panel'))return;
+ const panel=document.createElement('section');panel.id='tge-panel';panel.hidden=true;const toggle=document.createElement('button');toggle.id='tge-toggle';toggle.textContent='游戏引擎';toggle.onclick=()=>panel.hidden=!panel.hidden;document.body.append(toggle,panel);
+ const add=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;panel.append(e);return e};
+ add('h2','游戏引擎 · 实验版');const status=add('p','使用当前角色生成游戏');const preference=add('textarea','');preference.placeholder='玩法提示词（可选）';preference.maxLength=2000;
+ const start=add('button','开始末日求生'),generate=add('button','一键生成'),cancel=add('button','取消编译'),save=add('button','存档'),load=add('button','读档');
+ const mode=add('button','进入设计模式'),design=add('textarea',''),upgrade=add('button','应用玩法扩展');design.placeholder='例如：探索医院时触发救援任务';design.maxLength=2000;design.hidden=upgrade.hidden=true;
+ const stats=add('pre',''),actions=add('div',''),versions=add('pre','');let p,s,initial,journal=[],controller,busy=false,designMode=false;
+ const context=()=>globalThis.SillyTavern?.getContext();
+ const key=()=>{const c=context();return 'tge-v5:'+JSON.stringify([c?.characterId??null,c?.chatId??null])};
+ function init(pack){initial=structuredClone(pack);p=pack;s=create(p);journal=[];render()}
+ function render(){stats.textContent=JSON.stringify({status:s.status,values:s.values,entities:s.entities,relations:s.relations,events:s.eventState},null,2);versions.textContent='规则版本 '+(1+journal.filter(e=>e.type==='patch').length);actions.replaceChildren(...legal(p,s).map(a=>{const b=document.createElement('button');b.textContent=a.name;b.disabled=designMode;b.onclick=()=>run(()=>{if(designMode)return;s=step(p,s,a.id);journal.push({type:'action',id:a.id});render()});return b}))}
+ async function run(fn){if(busy)return;busy=true;try{await fn()}catch(e){status.textContent=e.message}finally{busy=false}}
+ mode.onclick=()=>{if(busy)return;designMode=!designMode;design.hidden=upgrade.hidden=!designMode;mode.textContent=designMode?'返回游戏模式':'进入设计模式';if(s)render()};
+ cancel.onclick=()=>controller?.abort();
+ generate.onclick=()=>run(async()=>{const ctx=context(),source=characterSource(ctx),request=tavernRequest(ctx),pref=preference.value;controller=new AbortController();try{const selection=await selectGenre({source,preference:pref,request,signal:controller.signal});const r=await fetch(new URL('./src/'+selection.genre+'.json',import.meta.url));if(!r.ok)throw Error('模板加载失败');const result=await compileWorld({source,preference:pref,template:await r.json(),request,signal:controller.signal,onProgress:e=>status.textContent=e.detail});if(controller.signal.aborted)throw Error('cancelled');init(result.pack);status.textContent=(result.fallback||selection.fallback)?'生成完成（模板回退）':'生成完成（名称适配）'}finally{controller=null}});
+ upgrade.onclick=()=>run(async()=>{if(!designMode||!s)throw Error('请先开始游戏并进入设计模式');const scope=key();controller=new AbortController();try{const result=await generatePatch({initial,seed:s.seed,journal,instruction:design.value,request:tavernRequest(context()),signal:controller.signal,onProgress:e=>status.textContent=e.stage+' '+(e.attempt||'')+' '+(e.error||'')});if(controller.signal.aborted||scope!==key())throw Error('取消或聊天已切换');p=result.pack;s=result.state;journal=result.journal;render();status.textContent='扩展成功：'+result.report.runs+'局模拟通过'}finally{controller=null}});
+ start.onclick=()=>run(async()=>{const r=await fetch(new URL('./src/survival.json',import.meta.url));if(!r.ok)throw Error('模板加载失败');init(compile(await r.json()))});
+ save.onclick=()=>run(async()=>{if(!s)throw Error('无游戏');const scope=key();const d=await saveVersioned(initial,s.seed,journal);if(scope!==key())throw Error('聊天已切换');localStorage.setItem(scope,JSON.stringify(d));status.textContent='V5 已保存'});
+ load.onclick=()=>run(async()=>{const scope=key(),raw=localStorage.getItem(scope);let d;if(raw)d=await loadVersioned(JSON.parse(raw));else{throw Error('当前聊天无V5存档；旧V4存档保留，暂不自动迁移')}if(scope!==key())throw Error('聊天已切换');p=d.pack;s=d.state;initial=d.initial;journal=d.journal;render();status.textContent='V5 已读取'});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
