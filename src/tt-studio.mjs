@@ -23,7 +23,7 @@ export function mountStudio(toggle,legacy) {
       <section data-setup>
         <label>项目名称<input data-project-name maxlength="80" placeholder="例如：末日基地经营（必填）"></label>
         <h3>从设定生成</h3>
-        <label>编译方式<select data-mode><option value="designer">AI 自主设计 · 按世界观创作规则</option><option value="auto">模块组合 · 按设定选择机制</option><option value="household">合租生活 · 48 小时</option></select></label>
+        <label>编译方式<select data-mode><option value="full">完整设计 · 体验、系统与成长</option><option value="designer">轻量设计 · 短期规则</option><option value="auto">模块组合 · 按设定选择机制</option><option value="household">合租生活 · 48 小时</option></select></label>
         <p data-guide></p>
         <label>设定来源<select data-card></select></label>
         <label>开局选择<select data-greeting></select></label>
@@ -66,7 +66,7 @@ export function mountStudio(toggle,legacy) {
     const guide=()=>{
         const mode=q('mode').value;
         q('guidance').hidden=mode!=='designer';
-        q('guide').textContent=mode==='designer'
+        q('guide').textContent=['designer','full'].includes(mode)
         ?'选择角色卡或填写世界设定。本地 Qwen 会根据偏好设计目标、节奏、行动与事件。校验和独立试玩通过后可离线游玩。'
         :mode==='auto'
         ?'选择角色卡或填写世界设定。描述一个目标和获取资源的方式。可指定“必须制作、不要交易”。本地 Qwen 逐步编译，运行可离线。'
@@ -76,7 +76,7 @@ export function mountStudio(toggle,legacy) {
     guide();
     function progress() {
         const auto=job?.profile==='auto';
-        const designer=job?.profile==='designer';
+        const designer=['designer','full'].includes(job?.profile);
         const n=designer?Math.max(designSteps(job.completed),job.completed.length):auto?autoSteps(job.completed):7;
         q('progress').max=n+1;
         q('progress').value=job?.completed.length||0;
@@ -170,7 +170,7 @@ export function mountStudio(toggle,legacy) {
             if(typeof avatar==='string' && avatar){
                 narrator?.abort();
                 q('board').hidden=true;q('setup').hidden=false;
-                q('mode').value='designer';guide();
+                q('mode').value='full';guide();
                 q('card').value=avatar;q('source').hidden=false;
                 q('hint').value='';q('project-name').value='';clearPref();q('run').textContent='开始编译';
                 note(job?'已有未完成任务，开始编译前需确认替换。':'已选择角色卡，可开始编译。');
@@ -550,7 +550,7 @@ export function mountStudio(toggle,legacy) {
             await checkpoint({rawSource:job.source,source:prepared});
         }
         const profile=job.profile||'household';
-        if(profile==='designer'&&resume&&job.blocked) {
+        if(['designer','full'].includes(profile)&&resume&&job.blocked) {
             await checkpoint({completed:job.completed.slice(0,4),history:[],feedback:job.blocked,blocked:null});
         }
         let template;
@@ -560,8 +560,8 @@ export function mountStudio(toggle,legacy) {
             template=await res.json();
         }
         const result=await compileWorld({...job,profile,template,request,signal,onProgress,
-            checkpoint:completed=>checkpoint({completed})});
-        if(profile==='designer'&&result.report.status!=='ready') {
+            savePlanning:planning=>checkpoint({planning}),checkpoint:completed=>checkpoint({completed})});
+        if(['designer','full'].includes(profile)&&result.report.status!=='ready') {
             await checkpoint({blocked:result.report.reasons});
         }
         report(result.report);
@@ -570,7 +570,7 @@ export function mountStudio(toggle,legacy) {
             checkpoint:history=>checkpoint({history})});
         signal.throwIfAborted();
         const summary={...result.report,review,parts:result.parts,model,calls:job.calls};
-        if(profile==='designer'&&review.status==='won'&&review.history.length>1&&new Set(review.history).size===1) {
+        if(['designer','full'].includes(profile)&&review.status==='won'&&review.history.length>1&&new Set(review.history).size===1) {
             const ids=summary.quality.repeatedWins;
             if(!ids.includes(review.history[0])) ids.push(review.history[0]);
         }
