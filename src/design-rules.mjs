@@ -53,6 +53,7 @@ export function readFields(data) {
 // The same validators run for model proposals, resumed steps, repairs and offline fixtures.
 export function rulesFor(design,fields,menu={actions:[],events:[]}) {
     const {duration,places}=design;
+    const open=design.lifecycle==='open';
     const labels=fields.map(f=>f.name);
     const index=name=>reference(labels,name,'字段');
     const id=i=>'v'+i;
@@ -93,7 +94,7 @@ export function rulesFor(design,fields,menu={actions:[],events:[]}) {
     }
     function action(rule,i) {
         object(rule,['cost','when','delta','pay','cooldown','later','at','set']);
-        const hours=integer(rule.cost,1,Math.min(24,duration-1),'cost');
+        const hours=integer(rule.cost,1,open?24:Math.min(24,duration-1),'cost');
         const when=conditions(rule.when||[]),effects=changes(rule.delta||{});
         const a={id:'a'+i,name:menu.actions[i],hours,when,effects,delayed:[]};
         position(rule.at);
@@ -120,14 +121,14 @@ export function rulesFor(design,fields,menu={actions:[],events:[]}) {
         }
         if(rule.later) {
             object(rule.later,['after','delta']);
-            const after=integer(rule.later.after,hours+1,duration-1,'after');
+            const after=integer(rule.later.after,hours+1,open?1000:duration-1,'after');
             const delayed=changes(rule.later.delta);
             check(delayed.length,'延迟后果为空');
             a.delayed.push({after,name:a.name+' · 后续',effects:delayed});
         }
         check(effects.length||a.delayed.length,'行动没有实际后果');
         if(rule.cooldown) {
-            const after=integer(rule.cooldown,hours+1,duration-1,'cooldown'),key='lock'+i;
+            const after=integer(rule.cooldown,hours+1,open?1000:duration-1,'cooldown'),key='lock'+i;
             when.push(cond(key,'eq',0));effects.push(set(key,1));
             a.delayed.push({after,name:a.name+' · 可再次使用',effects:[set(key,0)]});
         }
@@ -141,7 +142,7 @@ export function rulesFor(design,fields,menu={actions:[],events:[]}) {
         position(rule.at);
         check(effects.length,'事件的 delta 里请至少写一项已登记指标的非零变化，不能全部填0');
         const e={id:'e'+i,name:menu.events[i],when,effects,
-            chance:integer(rule.chance??100,1,100,'chance'),maxTriggers:integer(rule.times??1,1,duration,'times')};
+            chance:integer(rule.chance??100,1,100,'chance'),...(open&&rule.times===0?{}:{maxTriggers:integer(rule.times??1,1,open?1000000:duration,'times')})};
         if(rule.on) {
             check(menu.actions.includes(rule.on),'on 只能是 '+menu.actions.join('、')+' 之一。可直接删除 on 改用 when 条件');
             e.action='a'+menu.actions.indexOf(rule.on);
