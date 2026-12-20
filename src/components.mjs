@@ -12,3 +12,17 @@ export function merchantComponent(base,spec){
  if(restockHours)behaviors.push({name:'补货',every:restockHours,priority:1,when:[],entityWhen:[],effects:goods.map((g,i)=>({op:'entityAdd',template:id,attribute:'stock_'+i,value:g.stock}))});
  p.templates[id]={fields,behaviors};p.events.push({id:id+'_spawn',name:name+'出现',chance:100,maxTriggers:1,when:[],effects:[{op:'spawn',template:id}]});return compile(p);
 }
+
+export function explorationComponent(base,spec){
+ const p=structuredClone(base),{id,name,hours,costs,rewards,risks}=spec;
+ if(typeof id!=='string'||!/^gen_[a-z0-9_]{1,24}$/.test(id)||typeof name!=='string'||!name.trim()||name.length>40||!Number.isInteger(hours)||hours<1||hours>24||p.actions.some(a=>a.id===id))throw Error('exploration spec');
+ const terms=(xs,max)=>{if(!Array.isArray(xs)||xs.length>max)throw Error('exploration terms');const seen=new Set();for(const x of xs){if(!Object.hasOwn(p.fields,x.field)||/^(inv_|weight_|equip_|quest_)/.test(x.field)||['hour','location'].includes(x.field)||seen.has(x.field)||!Number.isSafeInteger(x.amount)||x.amount<1||x.amount>1000000)throw Error('exploration resource');seen.add(x.field)}return xs};
+ terms(costs,4);terms(rewards,4);
+ if(!Array.isArray(risks)||risks.length>3)throw Error('risks');
+ p.actions.push({id,name,hours,when:costs.map(x=>({field:x.field,op:'gte',value:p.fields[x.field].min+x.amount})),effects:[...costs.map(x=>({op:'add',field:x.field,value:-x.amount})),...rewards.map(x=>({op:'add',field:x.field,value:x.amount}))]});
+ for(let i=0;i<risks.length;i++){const x=risks[i];if(typeof x.name!=='string'||!x.name.trim()||x.name.length>40||!Number.isInteger(x.chance)||x.chance<0||x.chance>100)throw Error('risk');terms(x.losses,4);if(!x.losses.length)throw Error('risk losses');p.events.push({id:id+'_risk_'+i,name:x.name,action:id,chance:x.chance,when:[],effects:x.losses.map(y=>({op:'add',field:y.field,value:-y.amount}))})}
+ return compile(p);
+}
+const registry=Object.freeze({merchant:merchantComponent,exploration:explorationComponent});
+export const componentTypes=Object.freeze(Object.keys(registry));
+export function applyComponent(base,type,spec){if(!Object.hasOwn(registry,type))throw Error('unknown component');return registry[type](base,spec)}
