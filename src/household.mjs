@@ -42,7 +42,7 @@ export function validatePhase(i, data, source) {
 
 export async function compileHome({template,source,preference='',request,signal,onProgress=()=>{},
     completed=[],checkpoint=async()=>{},seeds=60}) {
-    if (template.id!=='life-v1'||!source?.trim()||source.length>6000||preference.length>500)
+    if (template.id!=='life-v1'||!source?.trim()||source.length>6000||preference.length>2000)
         throw Error('请选择生活模拟模板，并将设定精简到6000字内');
     if (!Array.isArray(completed)||completed.length>phases.length) throw Error('无法读取断点');
     const parts = completed.map((item,i)=>validatePhase(i,item,source));
