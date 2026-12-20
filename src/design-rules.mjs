@@ -131,7 +131,7 @@ export function rulesFor(design,fields,menu={actions:[],events:[]}) {
             when.push(cond(key,'eq',0));effects.push(set(key,1));
             a.delayed.push({after,name:a.name+' · 可再次使用',effects:[set(key,0)]});
         }
-        when.push(cond('hour','lte',duration-hours));
+        if(design.lifecycle!=='open') when.push(cond('hour','lte',duration-hours));
         return a;
     }
     function event(rule,i) {
@@ -168,7 +168,7 @@ export function buildDesign({design,fields,goals,menu,actions,events}) {
     const read=rulesFor(design,fields,menu);
     const {win,lose}=read.goals(goals);
     const {duration,unit,places}=design;
-    const schema={hour:aux(duration),ended:aux()};
+    const schema={hour:aux(design.lifecycle==='open'?Number.MAX_SAFE_INTEGER:duration),ended:aux()};
     fields.forEach((f,i)=>schema['v'+i]={name:f.name,min:0,max:f.cap,initial:f.start,visibility:f.hidden?'hidden':'public'});
     check(menu.actions.length===actions.length&&menu.events.length===events.length,'规则未收齐');
     const moves=actions.map((rule,i)=>{
@@ -181,8 +181,8 @@ export function buildDesign({design,fields,goals,menu,actions,events}) {
     const deadline={name:'',when:[cond('hour','gte',duration)],guard:{not:{all:win}},chance:100,effects:[set('ended',1)]};
     const stop=lose.length?[{name:'',when:lose,chance:100,effects:[set('ended',1)]}]:[];
     const goal=duration+' '+unit+'内达成 '+description(goals.win)+(lose.length?'。提前失败条件为 '+description(goals.lose):'');
-    const p={id:'designed-v1',fields:schema,actions:moves,events:[clock,...triggers,...stop,deadline],
-        win,lose:[cond('ended','eq',1)],meta:{unit,duration,title:design.title,goal}};
+    const p={id:'designed-v1',fields:schema,actions:moves,events:[clock,...triggers,...stop,...(design.lifecycle==='open'?[]:[deadline])],
+        win:design.lifecycle==='open'?[]:win,lose:[cond('ended','eq',1)],meta:{unit,duration,title:design.title,goal:design.lifecycle==='open'?'持续发展 · 阶段目标：'+description(goals.win):goal,...(design.lifecycle==='open'?{lifecycle:'open',milestones:win}:{})}};
     if(!places.length) return compile(p);
     const loc=n=>'l'+places.indexOf(n);
     const bindings=(list,prefix)=>Object.fromEntries(list.flatMap((r,i)=>r.at?[[prefix+i,loc(r.at)]]:[]));
