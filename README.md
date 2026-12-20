@@ -111,3 +111,5 @@ AI 增量编译：src/patch-compiler.mjs 接收自然语言、当前规则及状
 战斗基础：src/combat.mjs 生成目标攻击/防御行动；引擎使用种子随机命中、攻防差值、装备增益、存活反击及死亡目标过滤。支持空间实体同地限制。测试 node src/test-combat.mjs。尚无撤退、战利品、独立战斗时间或默认模板接入；死亡实体仍保留。
 
 战斗生命周期：敌人模板 deathField 为零时停止周期自主行为；可选 loot:{store,items} 生成尸体搜刮行动，检查库存容量，领取后移除实体，防止重复领取。测试 node src/test-combat-loot.mjs。独立撤退与强制战斗状态尚未实现。
+
+任务基础：src/quest.mjs 支持条件发现、接受、目标与提交条件、一次性奖励、任务依赖、相对期限及任务进度查询。隐藏任务不出现在questView中，但原始调试字段仍可见。测试 node src/test-quest.mjs。尚未接入默认模板或AI编译。
