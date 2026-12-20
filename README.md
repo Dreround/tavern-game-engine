@@ -72,3 +72,6 @@ V3 存档保留原 localStorage 键，不自动迁移；V4 保存完整规则包
 - [开发计划](docs/DEVELOPMENT.md)
 - [开发规范](AGENTS.md)
 - [进度](PROGRESS.md)
+
+## 本地模型
+仅依赖本地 Qwen 35B 级模型，采用模板化分批编译、严格校验及有限修复。详见 [适配规范](docs/LOCAL_MODEL.md)。工作台新增事件与关系面板，真实模型及浏览器尚未实测。
