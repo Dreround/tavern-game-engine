@@ -92,11 +92,19 @@ export function rulesFor(design,fields,menu={actions:[],events:[]}) {
         }
     }
     function action(rule,i) {
-        object(rule,['cost','when','delta','pay','cooldown','later','at']);
+        object(rule,['cost','when','delta','pay','cooldown','later','at','set']);
         const hours=integer(rule.cost,1,Math.min(24,duration-1),'cost');
         const when=conditions(rule.when||[]),effects=changes(rule.delta||{});
         const a={id:'a'+i,name:menu.actions[i],hours,when,effects,delayed:[]};
         position(rule.at);
+        if(rule.set!==undefined){
+            object(rule.set,labels);
+            for(const [name,n] of Object.entries(rule.set)){
+                const j=index(name);
+                check(!Object.hasOwn(rule.delta||{},name)&&!Object.hasOwn(rule.pay||{},name),'set 与 delta/pay 不可重复');
+                effects.push(set(id(j),integer(n,0,fields[j].cap,'set')));
+            }
+        }
         if(rule.pay!==undefined) {
             object(rule.pay,labels);
             for(const [name,n] of Object.entries(rule.pay)) {
@@ -127,8 +135,9 @@ export function rulesFor(design,fields,menu={actions:[],events:[]}) {
         return a;
     }
     function event(rule,i) {
-        object(rule,['when','delta','chance','times','on','since','until','cooldown','at','requires','excludes']);
-        const when=conditions(rule.when||[]),effects=changes(rule.delta);
+        object(rule,['when','delta','chance','times','on','since','until','cooldown','at','requires','excludes','every','set']);
+        const when=conditions(rule.when||[]),effects=changes(rule.delta||{});
+        if(rule.set!==undefined){object(rule.set,labels);for(const [name,n] of Object.entries(rule.set)){const j=index(name);check(!Object.hasOwn(rule.delta||{},name),'set 与 delta 不可重复');effects.push(set(id(j),integer(n,0,fields[j].cap,'set')));}}
         position(rule.at);
         check(effects.length,'事件的 delta 里请至少写一项已登记指标的非零变化，不能全部填0');
         const e={id:'e'+i,name:menu.events[i],when,effects,
@@ -139,6 +148,7 @@ export function rulesFor(design,fields,menu={actions:[],events:[]}) {
         }
         if(rule.since!=null) when.push(cond('hour','gte',integer(rule.since,0,duration,'since')));
         if(rule.until!=null) when.push(cond('hour','lte',integer(rule.until,Math.max(1,rule.since||1),duration,'until')));
+        if(rule.every!==undefined){e.every=integer(rule.every,1,duration,'every');check(!rule.on,'周期事件不能同时绑定行动');}
         if(rule.cooldown) e.cooldown=integer(rule.cooldown,1,duration,'cooldown');
         for(const k of ['requires','excludes']) {
             if(!rule[k]) continue;
@@ -148,7 +158,7 @@ export function rulesFor(design,fields,menu={actions:[],events:[]}) {
                 return 'e'+ref;
             });
         }
-        check(when.length||e.action||e.requires?.length||rule.at,'请给事件添加触发条件');
+        check(when.length||e.action||e.requires?.length||rule.at||e.every,'请给事件添加触发条件');
         return e;
     }
     return {goals,action,event};
