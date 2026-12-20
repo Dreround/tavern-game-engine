@@ -70,3 +70,5 @@ M1：src/ 通用规则引擎、末日求生和生活模拟 JSON、规则导入�
 真实源码隔离测试通过：模拟生成医生实体与信任关系，工作触发医生出现；初始即胜利目标被拒绝，第二次修复后20局获胜。仅验证简单目标，非完整自动生成生存游戏。真实Qwen及最新CI待确认。README已同步。
 
 质量评价器真实源码隔离测试：{"seeds":30,"wins":20,"losses":10,"unfinished":0,"errors":[],"strategies":{"first":{"runs":10,"wins":0},"cycle":{"runs":10,"wins":10},"random":{"runs":10,"wins":10}},"winningRoutes":11,"choiceRate":0.9109792284866469,"actionCoverage":1,"neverLegal":[],"neverUsed":[],"unseenEvents":[],"warnings":[],"passed":true}。开发分支提交，完整CI待确认；尚未接入慢编译修复闭环。
+
+CI #135 Node20/22通过并合入main。质量优化器专项隔离测试通过：零概率事件修复为100%后覆盖改善，基础行动修改被拒绝。开发分支完整CI待确认；尚未接入一键编译，真实Qwen未验证。
