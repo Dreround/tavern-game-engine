@@ -1,13 +1,63 @@
-# tavern-game-engine
+# Tavern Game Engine
 
-AI 驱动的确定性模拟游戏引擎，面向 TT 酒馆（SillyTavern）。
+面向 SillyTavern 的规则驱动游戏引擎。目标：从角色卡或世界设定生成可验证规则包，由确定性引擎负责结算，AI 负责意图识别与叙事。
 
-用户提供角色卡或世界观，AI 在慢编译期生成规则包，确定性引擎在快运行期负责游戏结算，LLM 仅解析意图及生成叙事。
+**当前状态：独立网页原型，尚非可安装的 SillyTavern 插件。**
 
-## 设计文档
-- [产品需求规格](docs/REQUIREMENTS.md)
-- [游戏机制设计](docs/GAME_DESIGN.md)
-- [技术架构设计](docs/ARCHITECTURE.md)
+## 快速运行
 
-## 当前状态
-v0.1 设计基线，待评审，尚未实现代码。建议先验证生活模拟，再扩展末日生存及复杂 SLG。技术选型、酒馆接口及验收阈值待验证。
+需要 Python 3 和现代浏览器；测试需要 Node.js 20+。
+
+```bash
+git clone https://github.com/Dreround/tavern-game-engine.git
+cd tavern-game-engine/src
+python -m http.server 8000
+```
+
+访问 http://localhost:8000，选择末日求生或生活模拟，输入随机种子并开始。支持 JSON 导入、浏览器本地存档、回放验证、待执行任务及实体显示。
+
+## 已实现
+
+- 声明式状态、动作、条件、概率事件、胜负规则。
+- 确定性随机数、状态边界、资源转移、动作历史回放。
+- 延迟任务、按 key 取消、到期条件复检。
+- 动态实体模板、独立属性、实例 ID、生成和销毁。
+- 按实例生成合法行动，拒绝已删除目标。
+- 末日求生：探索、据点加固、净水制作、搜救、治疗及安抚幸存者。
+- 生活模拟：工作、学习、休息。
+
+## 测试
+
+在仓库根目录运行：
+
+```bash
+node src/test-packs.mjs
+node src/test-delayed.mjs
+node src/test-task-lifecycle.mjs
+node src/test-entities.mjs
+node src/test-targets.mjs
+```
+
+最新目标交互专项检查通过，两规则包各100种子回归通过（生存71%胜率，生活100%，循环策略）。实际执行环境为 JS 隔离环境，以 JSON 深拷贝替代 structuredClone；以上 Node 脚本及浏览器尚未实测。历史结果见 [PROGRESS.md](PROGRESS.md)。
+
+## 目录
+
+- src/engine.mjs：通用引擎
+- src/survival.json、src/life.json：规则包
+- src/index.html：独立工作台
+- src/test-*.mjs：测试
+- examples/survival/：早期原型
+- docs/：设计及开发文档
+
+## 路线与限制
+
+下一步：实体属性条件、关系、NPC 自主行为、事件网络、存档迁移；之后实现 SillyTavern 适配、AI 编译器及独立试玩质量门禁。当前非定向实体效果仍选择首个匹配实例；延迟实体效果暂拒绝；尚无完整安全审计及真实环境验证。
+
+## 文档
+
+- [产品需求](docs/REQUIREMENTS.md)
+- [游戏设计](docs/GAME_DESIGN.md)
+- [技术架构](docs/ARCHITECTURE.md)
+- [开发计划](docs/DEVELOPMENT.md)
+- [开发规范](AGENTS.md)
+- [进度](PROGRESS.md)
