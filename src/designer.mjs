@@ -18,11 +18,11 @@ function readDesign(v,material) {
     for(const p of places) check(material.includes(p),'地点 '+p+' 不在原文。请用 places:[] 取消地图');
     return {...v,places};
 }
-function readMenu(v) {
+function readMenu(v,full=false) {
     object(v,['actions','events','plan']);
-    const actions=names(v.actions,2,10,'actions'),events=names(v.events,1,5,'events');
+    const actions=names(v.actions,2,full?24:10,'actions'),events=names(v.events,1,full?16:5,'events');
     check(events.every(n=>!actions.includes(n)),'事件不能与行动重名');
-    return {actions,events,plan:textValue(v.plan,'plan',260)};
+    return {actions,events,plan:textValue(v.plan,'plan',full?1200:260)};
 }
 function diagnose(data,seeds,signal) {
     signal?.throwIfAborted();
@@ -118,7 +118,7 @@ export async function compileDesign({source,preference='',request,completed=[],c
     onProgress=()=>{},signal,seeds=60,feedback,gameplayPlan}) {
     check(typeof source==='string'&&source.trim()&&source.length<=6000&&typeof preference==='string'&&preference.length<=2000,
         '需要 1 至 6000 字符的原文和 2000 字符以内的偏好');
-    check(Array.isArray(completed)&&completed.length<=32,'设计断点无效');
+    check(Array.isArray(completed)&&completed.length<=64,'设计断点无效');
     const spans=sourceSpans(source,preference);
     const parts=[];
     async function collect(label,prompt,context,parse,limit=320,wrap=v=>v,kind) {
@@ -138,7 +138,7 @@ export async function compileDesign({source,preference='',request,completed=[],c
             try {
                 const messages=[{role:'system',content:principles+'\n'+prompt},
                     {role:'user',content:JSON.stringify({preference,...(gameplayPlan?{gameplayPlan}:{}),...context})}];
-                if(correction&&compact[kind]) {
+                if(correction&&compact[kind]&&!gameplayPlan) {
                     const {current,fields_name_start_cap_use:fields,goals,untested,old,observed,mustChange,mustTest}=context;
                     const allowed=fields.map(([name,start,cap])=>[name,start,cap]);
                     messages[0].content=principles+'\n'+compact[kind];
@@ -191,14 +191,14 @@ export async function compileDesign({source,preference='',request,completed=[],c
         rulesFor(design,schema).goals(goals);
         return {goals,indicators:schema};
     },200);
-    const fields=await collect('辅助状态契约',prompts.fields+(gameplayPlan?' 按系统接口登记必要字段，最多补充5项，总数最多8项。':'') ,{registered:indicators,design},v=>{
+    const fields=await collect('辅助状态契约',(gameplayPlan?'统一登记各子系统共享状态，返回 {fields:[{name,start,cap,use,hidden}]}。名称唯一，不重复已登记目标；每项必须有来源与用途，整数下限0，最多24项含目标。use说明所属系统及跨系统用途。':prompts.fields) ,{registered:indicators,design},v=>{
         object(v,['fields']);
-        check(Array.isArray(v.fields)&&v.fields.length<=(gameplayPlan?Math.min(5,8-indicators.length):3),'辅助变量超出预算');
+        check(Array.isArray(v.fields)&&v.fields.length<=(gameplayPlan?24-indicators.length:3),'辅助变量超出预算');
         return readFields({fields:[...indicators,...v.fields]});
-    },420);
+    },gameplayPlan?2200:420);
     const labels=summaryFields(fields);
     const schema={design,fields_name_start_cap_use:labels};
-    const menu=await collect('行动与事件草案',prompts.menu+(gameplayPlan?' 完整模式优先6至10项行动、3至5项事件，明确跨系统资源流、阶段解锁及至少两条发展路线；仍须遵守有限期限。':'') ,{...schema,goals,premise,previousProblems:feedback},readMenu,400);
+    const menu=await collect('行动与事件草案',(gameplayPlan?'依据各子系统契约统一设计行动事件清单，返回 {actions:[名称],events:[名称],plan:规则蓝图}。行动2至24项，事件1至16项，按需要选择规模；plan最多1200字，明确每个系统的行动、事件、共享字段、成本收益与阶段解锁。保证开局可行动及可达目标，避免孤立系统。':prompts.menu) ,{...schema,goals,premise,previousProblems:feedback},v=>readMenu(v,Boolean(gameplayPlan)),gameplayPlan?1800:400);
     const read=rulesFor(design,fields,menu);
     const actions=[],events=[];
     const location=design.places.length?locationHelp:'';
