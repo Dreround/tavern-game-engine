@@ -1,0 +1,198 @@
+{
+  "id": "management-v1",
+  "fields": {
+    "hour": {
+      "initial": 0,
+      "min": 0,
+      "max": 72
+    },
+    "money": {
+      "initial": 30,
+      "min": 0,
+      "max": 500
+    },
+    "materials": {
+      "initial": 5,
+      "min": 0,
+      "max": 100
+    },
+    "workers": {
+      "initial": 2,
+      "min": 0,
+      "max": 10
+    },
+    "workshops": {
+      "initial": 0,
+      "min": 0,
+      "max": 5
+    }
+  },
+  "actions": [
+    {
+      "id": "gather",
+      "name": "采集材料",
+      "hours": 4,
+      "when": [],
+      "effects": [
+        {
+          "field": "materials",
+          "value": 4,
+          "op": "add"
+        }
+      ]
+    },
+    {
+      "id": "sell",
+      "name": "出售材料",
+      "hours": 2,
+      "when": [
+        {
+          "field": "materials",
+          "value": 3,
+          "op": "gte"
+        }
+      ],
+      "effects": [
+        {
+          "field": "materials",
+          "value": -3,
+          "op": "add"
+        },
+        {
+          "field": "money",
+          "value": 15,
+          "op": "add"
+        }
+      ]
+    },
+    {
+      "id": "build",
+      "name": "建设工坊",
+      "hours": 6,
+      "when": [
+        {
+          "field": "materials",
+          "value": 5,
+          "op": "gte"
+        },
+        {
+          "field": "money",
+          "value": 20,
+          "op": "gte"
+        },
+        {
+          "field": "workshops",
+          "value": 4,
+          "op": "lte"
+        }
+      ],
+      "effects": [
+        {
+          "field": "materials",
+          "value": -5,
+          "op": "add"
+        },
+        {
+          "field": "money",
+          "value": -20,
+          "op": "add"
+        },
+        {
+          "field": "workshops",
+          "value": 1,
+          "op": "add"
+        }
+      ]
+    },
+    {
+      "id": "hire",
+      "name": "招募工人",
+      "hours": 2,
+      "when": [
+        {
+          "field": "money",
+          "value": 15,
+          "op": "gte"
+        },
+        {
+          "field": "workers",
+          "value": 9,
+          "op": "lte"
+        }
+      ],
+      "effects": [
+        {
+          "field": "money",
+          "value": -15,
+          "op": "add"
+        },
+        {
+          "field": "workers",
+          "value": 1,
+          "op": "add"
+        }
+      ]
+    },
+    {
+      "id": "produce",
+      "name": "组织生产",
+      "hours": 4,
+      "when": [
+        {
+          "field": "workshops",
+          "value": 1,
+          "op": "gte"
+        },
+        {
+          "field": "workers",
+          "value": 2,
+          "op": "gte"
+        }
+      ],
+      "effects": [
+        {
+          "field": "money",
+          "value": 25,
+          "op": "add"
+        },
+        {
+          "field": "materials",
+          "value": 2,
+          "op": "add"
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "when": [],
+      "effects": [
+        {
+          "field": "hour",
+          "value": 1,
+          "op": "add"
+        }
+      ],
+      "chance": 100
+    }
+  ],
+  "win": [
+    {
+      "field": "workshops",
+      "value": 2,
+      "op": "gte"
+    },
+    {
+      "field": "money",
+      "value": 100,
+      "op": "gte"
+    }
+  ],
+  "lose": [
+    {
+      "field": "hour",
+      "value": 72,
+      "op": "gte"
+    }
+  ]
+}
