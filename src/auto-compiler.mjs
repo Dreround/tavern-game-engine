@@ -97,7 +97,7 @@ export function autoSteps(completed) {
 
 export async function compileAuto({source,preference='',completed=[],request,checkpoint=async()=>{},
     onProgress=()=>{},signal,seeds=60}) {
-    check(typeof source==='string'&&source.trim()&&source.length<=6000&&typeof preference==='string'&&preference.length<=500,'需要 1 至 6000 字符的原文和 500 字符以内的偏好');
+    check(typeof source==='string'&&source.trim()&&source.length<=6000&&typeof preference==='string'&&preference.length<=2000,'需要 1 至 6000 字符的原文和 2000 字符以内的偏好');
     check(Array.isArray(completed)&&completed.length<=10,'无效的断点');
     const limits=constraints(preference);
     check(!limits.require.some(k=>limits.exclude.includes(k)),'玩法偏好同时要求和排除了同一机制');
