@@ -26,7 +26,8 @@ export function mountStudio(toggle,legacy) {
         <label>编译方式<select data-mode><option value="designer">AI 自主设计 · 按世界观创作规则</option><option value="auto">模块组合 · 按设定选择机制</option><option value="household">合租生活 · 48 小时</option></select></label>
         <p data-guide></p>
         <label>设定来源<select data-card></select></label>
-        <label>项目背景设定（角色卡与世界书，可编辑）<textarea data-source rows="12" maxlength="500000" placeholder="选择角色卡后自动读取，或直接输入世界设定"></textarea></label>
+        <label>开局选择<select data-greeting></select></label>
+        <label>项目背景设定（角色卡、世界书与开场白，可编辑）<textarea data-source rows="12" maxlength="500000" placeholder="选择角色卡后自动读取，或直接输入世界设定"></textarea></label>
         <output data-source-info role="status"></output>
         <div class="tge-bar"><button data-preview>重新读取原始设定</button><button data-source-undo hidden>撤销上次 AI 修改</button></div>
         <label>AI 修改方向<textarea data-source-direction rows="3" maxlength="2000" placeholder="例如：保留人物关系，将背景改为末日世界，增加资源争夺"></textarea></label>
@@ -93,7 +94,7 @@ export function mountStudio(toggle,legacy) {
     let busy=false, controller, narrator, game, selected, job;
     function lock(value) {
         busy=value;
-        for(const name of ['run','project-name','rename','rename-name','rename-save','rename-cancel','mode','resume','new','save','read','again','slots','load','card','source','preview','source-direction','source-rewrite','source-undo','source-result','source-accept','source-dismiss','source-retry','hint','polish','expand','recommend','pref-result','pref-accept','pref-retry','pref-dismiss','pref-undo'])
+        for(const name of ['run','project-name','rename','rename-name','rename-save','rename-cancel','mode','resume','new','save','read','again','slots','load','card','source','preview','greeting','source-direction','source-rewrite','source-undo','source-result','source-accept','source-dismiss','source-retry','hint','polish','expand','recommend','pref-result','pref-accept','pref-retry','pref-dismiss','pref-undo'])
             q(name).disabled=value;
         q('stop').hidden=!controller;
         q('game').inert=value;
@@ -140,7 +141,7 @@ export function mountStudio(toggle,legacy) {
             q('mode').value=job.profile||'household';guide();
             q('card').value=job.avatar;
             q('source').hidden=false;
-            q('source').value=job.rawSource||job.source;loadedAvatar=job.avatar;sourceReady=true;sourceInfo('已恢复编译任务的设定');
+            q('source').value=job.rawSource||job.source;greetingData=undefined;activeGreeting=0;q('greeting').replaceChildren();addOption(q('greeting'),'已保存的开局','0');loadedAvatar=job.avatar;sourceReady=true;sourceInfo('已恢复编译任务的设定');
             q('hint').value=job.preference;
             note(job.name+' · '+job.completed.length+' / '+total+' · 试玩 '+job.history.length+' 步。续编使用已保存的原文。');
             report(job.completed);
@@ -220,15 +221,38 @@ export function mountStudio(toggle,legacy) {
         observer.observe(document.body,{childList:true,subtree:true});
     }
     q('close').onclick=()=>closeStudio();
+    let greetingData,activeGreeting=0;
     let loadedAvatar,sourceReady=false,sourceUndo,sourceController,sourceSnapshot;
     const sourceInfo=msg=>{q('source-info').textContent=msg+' · '+q('source').value.length+' 字符'};
-    function formatBackground(raw){
-        const data=JSON.parse(raw),parts=[];
+    function greetingText(raw){
+        if(!raw)return '';
+        const scripts=[];
+        let clean=raw.replace(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi,(_,body)=>{
+            // Only retain literal JSON or simple literal assignments; never execute scripts.
+            for(const m of body.matchAll(/\b(?:const|let|var)\s+([\w$]+)\s*=\s*(\{[^;]*\}|\[[^;]*\]|"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?|true|false|null)\s*;/g)){
+                try{scripts.push(m[1]+': '+JSON.stringify(JSON.parse(m[2])))}catch{}
+            }
+            try{const value=JSON.parse(body.trim());if(value&&typeof value==='object')scripts.push(JSON.stringify(value))}catch{}
+            return '';
+        }).replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi,'').replace(/<!--([\s\S]*?)-->/g,'').replace(/<\/?(?:iframe|object|embed|link|img|audio|video|source)\b[^>]*>/gi,'');
+        // Template contents are inert; never attach parsed nodes to the document.
+        const template=document.createElement('template');template.innerHTML=clean;
+        for(const el of template.content.querySelectorAll('script,style,iframe,object,embed,link,img,audio,video,source'))el.remove();
+        for(const el of template.content.querySelectorAll('br,hr'))el.replaceWith(document.createTextNode('\n'));
+        for(const el of template.content.querySelectorAll('td,th'))el.append(document.createTextNode(' | '));
+        for(const el of template.content.querySelectorAll('p,div,section,article,li,tr,h1,h2,h3,h4,summary,pre'))el.append(document.createTextNode('\n'));
+        const visible=(template.content.textContent||'').replace(/\n[ \t]*\n[ \t]*\n/g,'\n\n').trim();
+        return [visible,scripts.length?'【脚本静态初始数据（待核实）】\n'+scripts.join('\n'):''].filter(Boolean).join('\n\n');
+    }
+    function formatBackground(raw,index=0){
+        const data=typeof raw==='string'?JSON.parse(raw):raw,parts=[];
         const labels={name:'角色名称',description:'人物描述与背景',personality:'性格',scenario:'场景设定'};
         for(const [key,label] of Object.entries(labels))if(data[key]?.trim())parts.push('【'+label+'】\n'+data[key]);
         const book=(title,entries)=>{if(entries?.length)parts.push('【'+title+'】\n'+entries.map(e=>(Array.isArray(e.keys)?e.keys.join('、'):String(e.keys||''))+'\n'+e.content).join('\n\n'))};
         book('内嵌世界书',data.worldbook);
         for(const b of data.externalWorldbooks||[])book('关联世界书：'+b.name,b.entries);
+        const greeting=[data.first_mes||'',...(data.alternate_greetings||[])][index];
+        if(greeting?.trim())parts.push('【开场白：'+(index?'备用 '+index:'默认')+'】\n'+greetingText(greeting));
         return parts.join('\n\n');
     }
     function resetSourceReview(){
@@ -238,13 +262,13 @@ export function mountStudio(toggle,legacy) {
         const avatar=q('card').value;
         if(!force&&sourceReady&&loadedAvatar===avatar)return;
         sourceReady=false;loadedAvatar=avatar;sourceUndo=undefined;q('source-undo').hidden=true;resetSourceReview();
-        q('source').value='';
+        q('source').value='';greetingData=undefined;activeGreeting=0;q('greeting').replaceChildren();addOption(q('greeting'),'无开场白','0');
         if(!avatar||avatar==='world'){sourceReady=avatar==='world';sourceInfo(avatar?'请输入世界设定':'请选择角色卡');return}
         sourceInfo('正在读取角色卡与世界书');
         try{
             const {source}=await collectWorldSource(await cardContext(avatar),{backgroundOnly:true});
             if(q('card').value!==avatar)return;
-            q('source').value=formatBackground(source);sourceReady=true;sourceInfo('已读取原始背景，可直接编辑');
+            greetingData=JSON.parse(source);q('greeting').replaceChildren();addOption(q('greeting'),'默认开场白','0');for(let i=0;i<(greetingData.alternate_greetings||[]).length;i++)addOption(q('greeting'),'备用开场白 '+(i+1),String(i+1));q('source').value=formatBackground(greetingData);sourceReady=true;sourceInfo('已读取原始背景，可直接编辑');
         }catch(err){sourceInfo('读取失败：'+err.message);throw err}
     }
     async function readBackground(){
@@ -256,6 +280,12 @@ export function mountStudio(toggle,legacy) {
         if(source.length>500000)throw Error('背景设定超过50万字符处理上限');
         return source;
     }
+    q('greeting').onchange=()=>{
+        const index=Number(q('greeting').value);
+        if(!greetingData){q('greeting').value=String(activeGreeting);return}
+        if(q('source').value!==formatBackground(greetingData,activeGreeting)&&!globalThis.confirm('切换开场白将重新生成背景并覆盖当前编辑，是否继续？')){q('greeting').value=String(activeGreeting);return}
+        activeGreeting=index;q('source').value=formatBackground(greetingData,index);sourceUndo=undefined;q('source-undo').hidden=true;resetSourceReview();clearPref();sourceInfo('已切换开场白');
+    };
     q('preview').onclick=task(async()=>{
         if(q('card').value==='world'){sourceInfo('手动世界设定没有原始角色卡');return}
         if(q('source').value&&!globalThis.confirm('重新读取将覆盖当前项目中的设定编辑，是否继续？'))return;
