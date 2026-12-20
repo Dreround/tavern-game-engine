@@ -1,3 +1,4 @@
+import {gameView,renderGame} from './src/game-view.mjs';
 import {integratedSurvival} from './src/integrated-survival.mjs';
 import {questView} from './src/quest.mjs';
 import {inventoryView} from './src/inventory.mjs';
@@ -25,7 +26,7 @@ function mount(){
  const mode=add('button','进入设计模式'),design=add('textarea',''),upgrade=add('button','应用玩法扩展');design.placeholder='例如：探索医院时触发救援任务';design.maxLength=2000;design.hidden=upgrade.hidden=true;
  const rollback=add('button','回滚最近规则版本');rollback.hidden=true;
  const intent=add('textarea','');intent.placeholder='描述你要执行的单一行动';intent.maxLength=2000;const send=add('button','执行自然语言行动'),story=add('pre','');
- const report=add('pre','');const stats=add('pre',''),actions=add('div',''),versions=add('pre','');let p,s,initial,journal=[],controller,busy=false,designMode=false;
+ const actions=add('div','');actions.className='tge-game';const debug=add('details','');const summary=document.createElement('summary');summary.textContent='开发调试与编译报告';debug.append(summary);const report=add('pre',''),stats=add('pre',''),versions=add('pre','');debug.append(report,stats,versions);let p,s,initial,journal=[],controller,busy=false,designMode=false;
  const context=()=>globalThis.SillyTavern?.getContext();
  const key=()=>{const c=context();const chat=c?.chatId??c?.getCurrentChatId?.();if(chat==null||chat==='')return null;return 'tge-v5:'+JSON.stringify([c?.groupId??null,c?.characterId??null,chat])};
  let active=key(),epoch=0;const sessions=new Map();
@@ -34,7 +35,7 @@ function mount(){
  setInterval(sync,500);
  const ctx=context();if(ctx?.eventSource?.on&&ctx?.eventTypes?.CHAT_CHANGED)ctx.eventSource.on(ctx.eventTypes.CHAT_CHANGED,sync);
  function init(pack){story.textContent='';report.textContent='';initial=structuredClone(pack);p=pack;s=create(p);journal=[];render()}
- function render(){stats.textContent=JSON.stringify({status:s.status,location:currentLocation(p,s)?.name,quests:questView(p,s),inventory:inventoryView(p,s),values:s.values,entities:s.entities,relations:s.relations,events:s.eventState},null,2);versions.textContent='规则版本 '+(1+journal.filter(e=>e.type==='patch').length);actions.replaceChildren(...legal(p,s).map(a=>{const b=document.createElement('button');b.textContent=a.name;b.disabled=designMode;const renderedEpoch=epoch;b.onclick=()=>run(()=>{guard(renderedEpoch);if(designMode)return;s=step(p,s,a.id);journal.push({type:'action',id:a.id});render()});return b}))}
+ function render(){stats.textContent=JSON.stringify({status:s.status,location:currentLocation(p,s)?.name,quests:questView(p,s),inventory:inventoryView(p,s),values:s.values,entities:s.entities,relations:s.relations,events:s.eventState},null,2);versions.textContent='规则版本 '+(1+journal.filter(e=>e.type==='patch').length);const renderedEpoch=epoch;renderGame(actions,gameView(p,s),id=>run(()=>{guard(renderedEpoch);if(designMode)return;s=step(p,s,id);journal.push({type:'action',id});render()}),designMode)} 
  async function run(fn){sync();if(busy)return;if(!active){status.textContent='请先选择聊天';return}busy=true;const token=epoch;try{await fn(token)}catch(e){status.textContent=e.message}finally{busy=false}}
  mode.onclick=()=>{sync();if(busy||!active)return;designMode=!designMode;design.hidden=upgrade.hidden=rollback.hidden=!designMode;mode.textContent=designMode?'返回游戏模式':'进入设计模式';if(s)render()};
  cancel.onclick=()=>controller?.abort();
