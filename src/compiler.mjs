@@ -1,3 +1,4 @@
+import {planGameplay} from './full-planning.mjs';
 import {compileDesign} from './designer.mjs';
 import {compileAuto} from './auto-compiler.mjs';
 import {compileHome} from './household.mjs';
@@ -7,6 +8,10 @@ import{optimizeQuality}from './quality-optimize.mjs';
 import{mechanismOrder,applyMechanism,mechanismPrompt}from './mechanisms.mjs';
 import{compile,create,legal,step,replay}from './engine.mjs';
 export async function compileWorld(options){
+ if(options.profile==='full') {
+  const gameplayPlan=await planGameplay(options);
+  return compileDesign({...options,gameplayPlan});
+ }
  if(options.profile==='designer') return compileDesign(options);
  if(options.profile==='auto') return compileAuto(options);
  if(options.profile==='household') return compileHome(options);
