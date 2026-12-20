@@ -14,7 +14,7 @@ cd tavern-game-engine/src
 python -m http.server 8000
 ```
 
-访问 http://localhost:8000，选择末日求生或生活模拟，输入随机种子并开始。支持 JSON 导入、浏览器本地存档、回放验证、待执行任务及实体显示。
+访问 http://localhost:8000，选择末日求生或生活模拟，输入随机种子并开始。支持 JSON 导入、浏览器 V4 本地存档（SHA-256 校验、引擎版本检查）、回放验证、待执行任务及实体显示。
 
 ## 已实现
 
@@ -44,9 +44,12 @@ node src/test-npc.mjs
 node src/test-events.mjs
 node src/test-relations.mjs
 node src/test-validation.mjs
+node src/test-save.mjs
 ```
 
-最新静态校验五类非法规则拒绝测试通过，两规则包各100种子终局及回放回归通过。实际执行环境为 JS 隔离环境，以 JSON 深拷贝替代 structuredClone；以上 Node 脚本及浏览器尚未实测。历史结果见 [PROGRESS.md](PROGRESS.md)。
+最新静态校验五类非法规则拒绝测试通过，两规则包各100种子终局及回放回归通过。实际执行环境为 JS 隔离环境，以 JSON 深拷贝替代 structuredClone；此前 GitHub Actions run 50564596573 已成功；新增存档测试尚待 CI 确认，隔离环境使用模拟摘要验证存档逻辑。浏览器尚未实测。历史结果见 [PROGRESS.md](PROGRESS.md)。
+
+V3 存档保留原 localStorage 键，不自动迁移；V4 保存完整规则包、种子及行动历史，读取时重新编译与回放。SHA-256 用于损坏检测，不是防作弊签名。
 
 ## 目录
 
