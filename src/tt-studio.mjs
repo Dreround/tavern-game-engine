@@ -1,3 +1,4 @@
+import {compileNarrative,turnFeedback} from './narrative.mjs';
 import {designSteps} from './designer.mjs';
 import {principles} from './design-prompts.mjs';
 import {autoSteps} from './auto-compiler.mjs';
@@ -50,7 +51,7 @@ export function mountStudio(toggle,legacy) {
         <h3 data-title></h3><p data-goal></p>
         <details data-plan hidden><summary data-summary></summary><div data-links></div></details>
         <div class="tge-bar"><button data-save>手动存档</button><button data-read>读档</button><button data-again>重新开局</button>
-        <label><input data-flavor type="checkbox"> 后台叙事</label></div>
+        <label><input data-flavor type="checkbox"> AI 丰富叙事（可选）</label></div>
         <div data-story aria-live="polite"></div>
         <div data-game></div>
       </section>
@@ -65,7 +66,7 @@ export function mountStudio(toggle,legacy) {
     q('principles').textContent=principles;
     const guide=()=>{
         const mode=q('mode').value;
-        q('guidance').hidden=mode!=='designer';
+        q('guidance').hidden=!['designer','full'].includes(mode);
         q('guide').textContent=['designer','full'].includes(mode)
         ?'选择角色卡或填写世界设定。本地 Qwen 会根据偏好设计目标、节奏、行动与事件。校验和独立试玩通过后可离线游玩。'
         :mode==='auto'
@@ -428,24 +429,27 @@ export function mountStudio(toggle,legacy) {
         }));
         report(game.report);
         const revision=state;
+        const story=game.story||[];
+        q('story').textContent=[game.report?.narrative?.world||game.report?.design?.premise||'你的旅程开始了。',...story.slice(-20).map(s=>s.text)].join('\n\n');
+        q('story').style.whiteSpace='pre-wrap';
         const view=gameView(pack,state);
         view.fields=view.fields.filter(field=>field.id!=='hour');
         renderGame(q('game'),view,id=>task(async()=>{
             if(revision!==game.state||q('board').hidden) return;
             const r=executeIntent(pack,state,id);
             const journal=[...game.journal,{type:'action',id}];
+            const story=[...(game.story||[]),{turn:journal.length,text:turnFeedback(pack,state,r.state,r.facts,game.report?.narrative)}];
             const auto=await saveVersioned(game.initial,game.seed,journal);
-            await write(selected,{name:game.name,sourceName:game.sourceName||'',gameTitle:game.gameTitle||game.name,report:game.report,auto,manual:game.manual});
-            Object.assign(game,{journal,state:r.state,auto});
+            await write(selected,{name:game.name,sourceName:game.sourceName||'',gameTitle:game.gameTitle||game.name,report:game.report,auto,manual:game.manual,story,manualStory:game.manualStory||[]});
+            Object.assign(game,{journal,state:r.state,auto,story});
             narrator?.abort();
             show();
             note('已自动保存 · 第 '+journal.length+' 次行动');
-            q('story').textContent='';
             if(q('flavor').checked) {
                 narrator=new AbortController();
                 const {signal}=narrator;
                 narrate({facts:r.facts,request:ttRequest,signal}).then(text=>{
-                    if(!signal.aborted&&game.state===r.state) q('story').textContent=text;
+                    if(!signal.aborted&&game?.state===r.state) q('story').textContent+='\n\n'+text;
                 });
             }
         })());
@@ -458,14 +462,14 @@ export function mountStudio(toggle,legacy) {
             top.append(bar);
         }
     }
-    q('flavor').onchange=()=>{narrator?.abort();q('story').textContent=''};
+    q('flavor').onchange=()=>{narrator?.abort();if(game)show()};
     async function restore(id,manual=false) {
         if(!id) throw Error('请先选择项目');
         const stored=await read(id);
         const save=manual?stored?.manual:stored?.auto;
         if(!save) throw Error('找不到对应存档');
         const restored=await loadVersioned(save);
-        if(manual) await write(id,{...stored,auto:save});
+        if(manual) {stored.story=stored.manualStory||[];await write(id,{...stored,auto:save});}
         narrator?.abort();
         q('story').textContent='';
         selected=id;
@@ -495,8 +499,8 @@ export function mountStudio(toggle,legacy) {
     });
     q('save').onclick=task(async()=>{
         const {name,report,auto}=game;
-        await write(selected,{name,sourceName:game.sourceName||'',gameTitle:game.gameTitle||game.name,report,auto,manual:auto});
-        game.manual=auto;
+        await write(selected,{name,sourceName:game.sourceName||'',gameTitle:game.gameTitle||game.name,report,auto,manual:auto,story:game.story||[],manualStory:game.story||[]});
+        game.manual=auto;game.manualStory=structuredClone(game.story||[]);
         note('手动存档已保存 · '+game.journal.length+' 次行动');
     });
     q('read').onclick=task(()=>restore(selected,true));
@@ -551,7 +555,7 @@ export function mountStudio(toggle,legacy) {
         }
         const profile=job.profile||'household';
         if(['designer','full'].includes(profile)&&resume&&job.blocked) {
-            await checkpoint({completed:job.completed.slice(0,4),history:[],feedback:job.blocked,blocked:null});
+            await checkpoint({completed:job.completed.slice(0,4),history:[],narrative:{},feedback:job.blocked,blocked:null});
         }
         let template;
         if(profile==='household') {
@@ -569,7 +573,8 @@ export function mountStudio(toggle,legacy) {
         const review=await playReview(result.pack,{request,signal,onProgress,history:job.history,
             checkpoint:history=>checkpoint({history})});
         signal.throwIfAborted();
-        const summary={...result.report,review,parts:result.parts,model,calls:job.calls};
+        const narrative=profile==='full'?await compileNarrative({source:job.source,preference:job.preference,pack:result.pack,design:result.report.design,request,signal,onProgress,narrative:job.narrative,saveNarrative:narrative=>checkpoint({narrative})}):undefined;
+        const summary={...result.report,review,parts:result.parts,model,calls:job.calls,narrative};
         if(['designer','full'].includes(profile)&&review.status==='won'&&review.history.length>1&&new Set(review.history).size===1) {
             const ids=summary.quality.repeatedWins;
             if(!ids.includes(review.history[0])) ids.push(review.history[0]);
