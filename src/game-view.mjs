@@ -4,7 +4,7 @@ import{currentLocation}from './spatial.mjs';
 import{legal,relation}from './engine.mjs';
 const labels={hour:'时间',health:'生命',energy:'体力',hunger:'饱食度',water:'水分',money:'金钱',skill:'技能',food:'食物',bottles:'饮用水',medicine:'药品',materials:'材料',defense:'防御',attack:'攻击',workers:'工人',workshops:'工坊'};
 export function objectiveGaps(p,s) {
- return p.win.filter(c=>['gte','lte','eq'].includes(c.op)&&p.fields[c.field].visibility!=='hidden').map(c=>{
+ return (p.meta?.milestones||p.win).filter(c=>['gte','lte','eq'].includes(c.op)&&p.fields[c.field].visibility!=='hidden').map(c=>{
   const gap=c.value-s.values[c.field];
   const done=c.op==='gte'?gap<=0:c.op==='lte'?gap>=0:gap===0;
   return labelFor(c.field)+(done?' 已完成':gap>0?' 还差 '+gap:' 需减少 '+(-gap));
