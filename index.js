@@ -1,3 +1,4 @@
+import {inventoryView} from './src/inventory.mjs';
 import {currentLocation} from './src/spatial.mjs';
 import {compile,create,legal,step} from './src/engine.mjs';
 import {saveVersioned,loadVersioned} from './src/versioned-save.mjs';
@@ -25,7 +26,7 @@ function mount(){
  setInterval(sync,500);
  const ctx=context();if(ctx?.eventSource?.on&&ctx?.eventTypes?.CHAT_CHANGED)ctx.eventSource.on(ctx.eventTypes.CHAT_CHANGED,sync);
  function init(pack){story.textContent='';initial=structuredClone(pack);p=pack;s=create(p);journal=[];render()}
- function render(){stats.textContent=JSON.stringify({status:s.status,location:currentLocation(p,s)?.name,values:s.values,entities:s.entities,relations:s.relations,events:s.eventState},null,2);versions.textContent='规则版本 '+(1+journal.filter(e=>e.type==='patch').length);actions.replaceChildren(...legal(p,s).map(a=>{const b=document.createElement('button');b.textContent=a.name;b.disabled=designMode;const renderedEpoch=epoch;b.onclick=()=>run(()=>{guard(renderedEpoch);if(designMode)return;s=step(p,s,a.id);journal.push({type:'action',id:a.id});render()});return b}))}
+ function render(){stats.textContent=JSON.stringify({status:s.status,location:currentLocation(p,s)?.name,inventory:inventoryView(p,s),values:s.values,entities:s.entities,relations:s.relations,events:s.eventState},null,2);versions.textContent='规则版本 '+(1+journal.filter(e=>e.type==='patch').length);actions.replaceChildren(...legal(p,s).map(a=>{const b=document.createElement('button');b.textContent=a.name;b.disabled=designMode;const renderedEpoch=epoch;b.onclick=()=>run(()=>{guard(renderedEpoch);if(designMode)return;s=step(p,s,a.id);journal.push({type:'action',id:a.id});render()});return b}))}
  async function run(fn){sync();if(busy)return;if(!active){status.textContent='请先选择聊天';return}busy=true;const token=epoch;try{await fn(token)}catch(e){status.textContent=e.message}finally{busy=false}}
  mode.onclick=()=>{sync();if(busy||!active)return;designMode=!designMode;design.hidden=upgrade.hidden=rollback.hidden=!designMode;mode.textContent=designMode?'返回游戏模式':'进入设计模式';if(s)render()};
  cancel.onclick=()=>controller?.abort();
