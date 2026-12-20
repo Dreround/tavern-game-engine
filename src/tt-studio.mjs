@@ -458,7 +458,7 @@ export function mountStudio(toggle,legacy) {
         if(log) q('game').append(log);
         if(state.status==='playing') {
             const bar=document.createElement('p');
-            bar.textContent='剩余 '+((pack.meta.duration??pack.meta.hours??48)-state.tick)+' '+view.unit+' · '+objectiveGaps(pack,state).join(' · ')+(state.pending.length?' · 有 '+state.pending.length+' 项延迟结果待结算':'');
+            bar.textContent=(pack.meta.lifecycle==='open'?'持续发展 · ':'剩余 '+((pack.meta.duration??pack.meta.hours??48)-state.tick)+' '+view.unit+' · ')+objectiveGaps(pack,state).join(' · ')+(state.pending.length?' · 有 '+state.pending.length+' 项延迟结果待结算':'');
             top.append(bar);
         }
     }
