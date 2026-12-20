@@ -23,6 +23,21 @@ export function explorationComponent(base,spec){
  for(let i=0;i<risks.length;i++){const x=risks[i];if(typeof x.name!=='string'||!x.name.trim()||x.name.length>40||!Number.isInteger(x.chance)||x.chance<0||x.chance>100)throw Error('risk');terms(x.losses,4);if(!x.losses.length)throw Error('risk losses');p.events.push({id:id+'_risk_'+i,name:x.name,action:id,chance:x.chance,when:[],effects:x.losses.map(y=>({op:'add',field:y.field,value:-y.amount}))})}
  return compile(p);
 }
-const registry=Object.freeze({merchant:merchantComponent,exploration:explorationComponent});
+
+export function needsComponent(base,spec){
+ const p=structuredClone(base),{needs}=spec;
+ if(!Array.isArray(needs)||!needs.length||needs.length>4)throw Error('needs spec');
+ const seen=new Set(),reserved=k=>/^(inv_|weight_|equip_|quest_)/.test(k)||['hour','location'].includes(k);
+ for(const n of needs){
+ if(typeof n.id!=='string'||!/^gen_[a-z0-9_]{1,24}$/.test(n.id)||seen.has(n.id)||Object.hasOwn(p.fields,n.id)||typeof n.name!=='string'||!n.name.trim()||n.name.length>40||!Number.isInteger(n.drain)||n.drain<1||n.drain>100||!Array.isArray(n.recovery)||!n.recovery.length||n.recovery.length>3)throw Error('need');
+ seen.add(n.id);p.fields[n.id]={name:n.name,min:0,max:100,initial:100};
+ p.events.push({id:n.id+'_drain',chance:100,when:[],effects:[{op:'add',field:n.id,value:-n.drain}]});
+ if(n.penalty){const x=n.penalty;if(!Object.hasOwn(base.fields,x.field)||reserved(x.field)||!Number.isInteger(x.amount)||x.amount<1||x.amount>100)throw Error('need penalty');p.events.push({id:n.id+'_penalty',name:n.name+'耗尽',chance:100,when:[{field:n.id,op:'eq',value:0}],effects:[{op:'add',field:x.field,value:-x.amount}]})}
+ for(let i=0;i<n.recovery.length;i++){const a=n.recovery[i];if(typeof a.name!=='string'||!a.name.trim()||a.name.length>40||!Number.isInteger(a.hours)||a.hours<1||a.hours>24||!Number.isInteger(a.restore)||a.restore<1||a.restore>100||a.restore<=a.hours*n.drain)throw Error('recovery');const when=[{field:n.id,op:'lte',value:99}],effects=[{op:'add',field:n.id,value:a.restore}];if(a.cost){const x=a.cost;if(!Object.hasOwn(base.fields,x.field)||reserved(x.field)||!Number.isInteger(x.amount)||x.amount<1||x.amount>1000000)throw Error('recovery cost');when.push({field:x.field,op:'gte',value:p.fields[x.field].min+x.amount});effects.push({op:'add',field:x.field,value:-x.amount})}p.actions.push({id:n.id+'_recover_'+i,name:a.name,hours:a.hours,when,effects})}
+ }
+ return compile(p);
+}
+
+const registry=Object.freeze({merchant:merchantComponent,exploration:explorationComponent,needs:needsComponent});
 export const componentTypes=Object.freeze(Object.keys(registry));
 export function applyComponent(base,type,spec){if(!Object.hasOwn(registry,type))throw Error('unknown component');return registry[type](base,spec)}
