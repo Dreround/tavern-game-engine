@@ -195,7 +195,7 @@ export async function compileDesign({source,preference='',request,completed=[],c
         object(v,['fields']);
         check(Array.isArray(v.fields)&&v.fields.length<=(gameplayPlan?24-indicators.length:3),'辅助变量超出预算');
         return readFields({fields:[...indicators,...v.fields]});
-    },gameplayPlan?2200:420);
+    },gameplayPlan?2048:420);
     const labels=summaryFields(fields);
     const schema={design,fields_name_start_cap_use:labels};
     const menu=await collect('行动与事件草案',(gameplayPlan?'依据各子系统契约统一设计行动事件清单，返回 {actions:[名称],events:[名称],plan:规则蓝图}。行动2至24项，事件1至16项，按需要选择规模；plan最多1200字，明确每个系统的行动、事件、共享字段、成本收益与阶段解锁。保证开局可行动及可达目标，避免孤立系统。':prompts.menu) ,{...schema,goals,premise,previousProblems:feedback},v=>readMenu(v,Boolean(gameplayPlan)),gameplayPlan?1800:400);
@@ -205,7 +205,7 @@ export async function compileDesign({source,preference='',request,completed=[],c
     const brief={fields_name_start_cap_use:labels,goals,menu,duration:design.duration,unit:design.unit,places:design.places,loop:design.loop};
     for(const [i,name] of menu.actions.entries()) {
         const earlier=actions.map((a,j)=>[menu.actions[j],a.when,a.delta,a.pay,a.set]);
-        const rule=await collect('行动 · '+name,prompts.action+(gameplayPlan?' 可选 set:{字段名:整数} 用于阶段转换、技能解锁或状态重置；不可与 delta/pay 重复。使用 when 让成长解锁新行动。':'')+location+compareHelp+(i===0?'建议首项开局可执行，cost 为1，when 为空数组，无 pay。':''),
+        const rule=await collect('行动 · '+name,(gameplayPlan?prompts.action.replace('负责推进目标的行动每次至少能填补约四分之一差距，','按阶段设计收益与成长速度，'):prompts.action)+(gameplayPlan?' 可选 set:{字段名:整数} 用于阶段转换、技能解锁或状态重置；不可与 delta/pay 重复。使用 when 让成长解锁新行动。':'')+location+compareHelp+(i===0?'建议首项开局可执行，cost 为1，when 为空数组，无 pay。':''),
             {...brief,earlier,current:name},v=>{
                 read.action(v,i);
                 check(!actions.some(a=>JSON.stringify(read.action(a,i).effects)===JSON.stringify(read.action(v,i).effects)
