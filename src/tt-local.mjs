@@ -1,55 +1,22 @@
-// TT-SLG transport. Never fall through to another provider or the active chat.
-const base = 'http://127.0.0.1:3425/v1';
-const model = 'local35b/koboldcpp/Qwen3.5-35B-A3B-Q4_K_M';
-const context = () => globalThis.SillyTavern.getContext();
-export function checkConnection(ctx = context()) {
-    const o = ctx.chatCompletionSettings;
-    if (ctx.mainApi !== 'openai' || o?.chat_completion_source !== 'custom' ||
-        o.custom_url?.replace(/\/$/, '') !== base || o.custom_model !== model ||
-        o.reverse_proxy || o.custom_include_headers || o.custom_include_body ||
-        o.custom_exclude_body || ctx.getChatCompletionModel() !== model) {
-        throw Error('请在 TT 选择本机 Magpie 的 Qwen3.5-35B-A3B-Q4_K_M。');
-    }
-    return model;
+// Native Tavern generation only; no independent endpoint or model settings.
+const context=()=>globalThis.SillyTavern.getContext();
+export function checkConnection(ctx=context()){
+ if(typeof ctx.generateRaw!=='function')throw Error('当前酒馆未提供原生 generateRaw 接口');
+ return JSON.stringify([ctx.mainApi??'',ctx.chatCompletionSettings?.chat_completion_source??'',ctx.getChatCompletionModel?.()??'',ctx.chatCompletionSettings?.custom_url??'']);
 }
-
-let queue = Promise.resolve();
-export function ttRequest(messages, {signal, maxTokens = 512} = {}) {
-    const run = queue.then(async () => {
-        signal?.throwIfAborted();
-        const ctx = context();
-        checkConnection(ctx);
-        const controller = new AbortController();
-        const stop = () => controller.abort();
-        signal?.addEventListener('abort', stop, {once:true});
-        const timer = setTimeout(stop, 180000);
-        try {
-            const response = await ctx.ChatCompletionService.processRequest({
-                type:'quiet', stream:false, chat_completion_source:'custom',
-                custom_api_format:'openai_compat', custom_url:base, model,
-                temperature:0.1, max_tokens:Math.min(2048, maxTokens), messages,
-            }, {}, false, controller.signal);
-            signal?.throwIfAborted();
-            checkConnection();
-            if (response?.model !== model) throw Error('TT 返回的模型与本地配置不一致');
-            const r = response.choices?.[0];
-            if (!r?.message?.content || r.finish_reason === 'length') throw Error('输出为空或被截断');
-            try {
-                return JSON.parse(r.message.content.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));
-            } catch { throw Error('模型没有返回有效的 JSON'); }
-        } catch (err) {
-            signal?.throwIfAborted();
-            if (controller.signal.aborted) throw Error('本步等待超过 3 分钟');
-            throw err;
-        } finally {
-            clearTimeout(timer);
-            signal?.removeEventListener('abort',stop);
-        }
-    });
-    queue = run.catch(()=>{});
-    return run;
+let queue=Promise.resolve();
+export function ttRequest(messages,{signal,maxTokens=512}={}){
+ const identity=checkConnection();
+ const run=queue.then(async()=>{
+ signal?.throwIfAborted();
+ const ctx=context();if(checkConnection(ctx)!==identity)throw Error('酒馆模型连接已变化');
+ const raw=await ctx.generateRaw({prompt:messages.map(m=>({role:m.role,content:m.content})),responseLength:Math.min(2048,maxTokens)});
+ signal?.throwIfAborted();if(checkConnection()!==identity)throw Error('酒馆模型连接已变化');
+ if(typeof raw!=='string')throw Error('模型输出无效');
+ try{return JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch{throw Error('模型没有返回有效的 JSON')}
+ });
+ queue=run.catch(()=>{});return run;
 }
-
 export async function cardContext(avatar) {
     const ctx = context();
     const index = ctx.characters.findIndex(c=>c.avatar===avatar);
