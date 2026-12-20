@@ -30,7 +30,7 @@ export async function planGameplay({source,preference='',request,signal,onProgre
   await savePlanning(structuredClone(plan));
  }
  // Each subsystem receives its own detailed design contract.
- const details={};
+ const details=Object.create(null);
  for(const system of plan.systems.systems){
   const key='detail:'+system.name;
   const valid=v=>v&&['state','actions','events','economy','progression','interfaces','failure'].every(k=>typeof v[k]==='string'&&v[k].trim()&&v[k].length<=500);
