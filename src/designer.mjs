@@ -118,7 +118,7 @@ export async function compileDesign({source,preference='',request,completed=[],c
     onProgress=()=>{},signal,seeds=60,feedback,gameplayPlan}) {
     check(typeof source==='string'&&source.trim()&&source.length<=6000&&typeof preference==='string'&&preference.length<=2000,
         '需要 1 至 6000 字符的原文和 2000 字符以内的偏好');
-    check(Array.isArray(completed)&&completed.length<=24,'设计断点无效');
+    check(Array.isArray(completed)&&completed.length<=32,'设计断点无效');
     const spans=sourceSpans(source,preference);
     const parts=[];
     async function collect(label,prompt,context,parse,limit=320,wrap=v=>v,kind) {
@@ -204,8 +204,8 @@ export async function compileDesign({source,preference='',request,completed=[],c
     const location=design.places.length?locationHelp:'';
     const brief={fields_name_start_cap_use:labels,goals,menu,duration:design.duration,unit:design.unit,places:design.places,loop:design.loop};
     for(const [i,name] of menu.actions.entries()) {
-        const earlier=actions.map((a,j)=>[menu.actions[j],a.when,a.delta,a.pay]);
-        const rule=await collect('行动 · '+name,prompts.action+location+compareHelp+(i===0?'建议首项开局可执行，cost 为1，when 为空数组，无 pay。':''),
+        const earlier=actions.map((a,j)=>[menu.actions[j],a.when,a.delta,a.pay,a.set]);
+        const rule=await collect('行动 · '+name,prompts.action+(gameplayPlan?' 可选 set:{字段名:整数} 用于阶段转换、技能解锁或状态重置；不可与 delta/pay 重复。使用 when 让成长解锁新行动。':'')+location+compareHelp+(i===0?'建议首项开局可执行，cost 为1，when 为空数组，无 pay。':''),
             {...brief,earlier,current:name},v=>{
                 read.action(v,i);
                 check(!actions.some(a=>JSON.stringify(read.action(a,i).effects)===JSON.stringify(read.action(v,i).effects)
@@ -217,8 +217,8 @@ export async function compileDesign({source,preference='',request,completed=[],c
     for(const [i,name] of menu.events.entries()) {
         const untested=fields.filter(f=>![...goals.win,...(goals.lose??[])].some(row=>row[0]===f.name)
             &&![...actions,...events].some(a=>a.when?.some(row=>row[0]===f.name)||a.pay?.[f.name])).map(f=>f.name);
-        const rule=await collect('事件 · '+name,prompts.event+location+(i?previousEventHelp:'')+compareHelp,
-            {...brief,untested,actions:actions.map(a=>[a.delta,a.pay]),written:events.map((r,j)=>[menu.events[j],r.when,r.delta]),current:name},
+        const rule=await collect('事件 · '+name,prompts.event+(gameplayPlan?' 可选 every:整数 表示每隔指定时间单位触发检查，不与 on 共用；times 必须覆盖预期周期次数。可选 set:{字段名:整数} 用于阶段转换，不与 delta 重复。':'')+location+(i?previousEventHelp:'')+compareHelp,
+            {...brief,untested,actions:actions.map(a=>[a.delta,a.pay,a.set]),written:events.map((r,j)=>[menu.events[j],r.when,r.delta,r.set]),current:name},
             v=>{read.event(v,i);return v},224,undefined,'event');
         events.push(rule);
     }
