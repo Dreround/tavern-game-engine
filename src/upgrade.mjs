@@ -1,4 +1,4 @@
-import{compile,create,step}from './engine.mjs';
+import{compile,create,step,assertInventory}from './engine.mjs';
 export function extend(pack,state,patch){
  if(state.status!=='playing')throw Error('game not active');
  if(!patch||typeof patch!=='object'||Array.isArray(patch)||Object.keys(patch).some(k=>!['fields','actions','events','templates','relations','updates'].includes(k)))throw Error('patch shape');
@@ -7,7 +7,7 @@ export function extend(pack,state,patch){
  for(const key of ['actions','events']){const entries=patch[key]??[];if(!Array.isArray(entries)||entries.length>20)throw Error('patch list');for(const item of entries){if(!item.id||next[key].some(x=>x.id===item.id))throw Error('duplicate or missing id');next[key].push(structuredClone(item))}}
  const updates=patch.updates??[];if(!Array.isArray(updates)||updates.length>20)throw Error('updates');
  for(const u of updates){if(!['actions','events'].includes(u.kind)||typeof u.id!=='string'||!u.changes||Array.isArray(u.changes)||typeof u.changes!=='object')throw Error('update shape');const item=next[u.kind].find(x=>x.id===u.id);if(!item)throw Error('unknown update id');const allowed=u.kind==='actions'?['name','hours','when','effects']:['name','chance','when','effects','cooldown','maxTriggers'];for(const [k,v] of Object.entries(u.changes)){if(!allowed.includes(k))throw Error('update key');item[k]=structuredClone(v)}}
- return {pack:compile(next),state:s};
+ const checked=compile(next);assertInventory(checked,s);return {pack:checked,state:s};
 }
 export function replayVersions(initial,seed,journal){
  let pack=compile(initial),state=create(pack,seed);
