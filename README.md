@@ -2,10 +2,10 @@
 
 面向 SillyTavern 的规则驱动游戏引擎。目标：从角色卡或世界设定生成可验证规则包，由确定性引擎负责结算，AI 负责意图识别与叙事。
 
-**当前状态：已提供 SillyTavern UI 扩展入口（实验版），真实酒馆尚未验证；仅支持模板试玩。**
+**当前状态：已提供 SillyTavern UI 扩展入口（实验版），真实酒馆尚未验证；支持模板试玩及实验性一键名称适配。**
 
 ## 酒馆安装（实验版）
-在扩展 → 安装扩展中输入仓库 URL。当前仓库为私有，酒馆所在机器需具备 GitHub Git 读取权限；也可将完整仓库复制到 data/<user-handle>/extensions/tavern-game-engine 后重启酒馆。点击右下角游戏引擎。无需 Python 或额外网页服务器。模型尚未接入。
+在扩展 → 安装扩展中输入仓库 URL。当前仓库为私有，酒馆所在机器需具备 GitHub Git 读取权限；也可将完整仓库复制到 data/<user-handle>/extensions/tavern-game-engine 后重启酒馆。点击右下角游戏引擎。无需 Python 或额外网页服务器。实验性 generateRaw 接口已接入，真实酒馆及本地模型未验证。
 
 ## 独立开发测试工作台（非插件运行要求）
 
@@ -80,4 +80,6 @@ V3 存档保留原 localStorage 键，不自动迁移；V4 保存完整规则包
 仅依赖本地 Qwen 35B 级模型，采用模板化分批编译、严格校验及有限修复。详见 [适配规范](docs/LOCAL_MODEL.md)。工作台新增事件与关系面板，真实模型及浏览器尚未实测。
 
 ## 自动慢编译原型
-src/local-model.mjs 提供串行 OpenAI-compatible JSON 请求；src/compiler.mjs 自动提取摘要、改写最多5个模板行动名称、有限修复、静态校验及20种子试玩。当前仅名称适配，不生成新机制；尚无一键UI、真实Qwen测试或酒馆连接。运行 node src/test-compiler.mjs。
+src/local-model.mjs 提供串行 OpenAI-compatible JSON 请求；src/compiler.mjs 自动提取摘要、改写最多5个模板行动名称、有限修复、静态校验及20种子试玩。当前仅名称适配，不生成新机制；已接入实验性一键UI及酒馆适配器，真实Qwen尚未测试。运行 node src/test-compiler.mjs。
+
+酒馆一键生成读取当前角色及内嵌启用世界书条目，调用当前 generateRaw 接口，自动编译并试玩；暂固定生存模板、仅改写名称，不读取外部世界书。取消仅在请求返回后生效，尚无后端中断。测试 node src/test-tavern.mjs。
