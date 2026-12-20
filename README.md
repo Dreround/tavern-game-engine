@@ -109,3 +109,5 @@ AI 增量编译：src/patch-compiler.mjs 接收自然语言、当前规则及状
 装备基础：src/equipment.mjs 支持装备栏、持有检查、卸下、装备物品转移限制及属性增益查询。引擎行动提交及规则迁移检查库存重量与装备持有不变量。增益尚未参与战斗结算；耐久、临时状态及完整热补丁静态保护待实现。测试 node src/test-equipment.mjs。
 
 战斗基础：src/combat.mjs 生成目标攻击/防御行动；引擎使用种子随机命中、攻防差值、装备增益、存活反击及死亡目标过滤。支持空间实体同地限制。测试 node src/test-combat.mjs。尚无撤退、战利品、独立战斗时间或默认模板接入；死亡实体仍保留。
+
+战斗生命周期：敌人模板 deathField 为零时停止周期自主行为；可选 loot:{store,items} 生成尸体搜刮行动，检查库存容量，领取后移除实体，防止重复领取。测试 node src/test-combat-loot.mjs。独立撤退与强制战斗状态尚未实现。
