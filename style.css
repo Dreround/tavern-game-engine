@@ -59,3 +59,9 @@
 #tge-studio [data-links] {display:grid;grid-template-columns:repeat(auto-fit,minmax(184px,1fr));gap:4px;background:#101817;padding:10px;border-radius:8px}
 #tge-studio [data-links] p {font-size:13px;line-height:1.45;margin:0}
 #tge-studio [data-card],#tge-studio [data-mode] {color:#e6f3ee!important;background:#13211e!important}
+#tge-studio textarea[data-hint] {min-height:62px;resize:vertical}
+#tge-studio [data-guidance] {margin:0 0 12px}
+#tge-studio [data-guidance] pre {white-space:pre-wrap;line-height:1.6}
+#tge-studio [data-links] p {overflow-wrap:anywhere}
+#tge-studio [data-links].tge-rules {grid-template-columns:1fr;gap:3px}
+#tge-studio [data-links].tge-rules p {font-size:13px;line-height:1.4}

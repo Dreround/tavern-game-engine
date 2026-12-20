@@ -1,9 +1,11 @@
+import {designSteps} from './designer.mjs';
+import {principles} from './design-prompts.mjs';
 import {autoSteps} from './auto-compiler.mjs';
 import {catalog,modes} from './composition.mjs';
 import {compileWorld} from './compiler.mjs';
 import {playReview} from './player-review.mjs';
 import {executeIntent,narrate} from './runtime-ai.mjs';
-import {gameView,renderGame,objectiveGaps} from './game-view.mjs';
+import {gameView,renderGame,objectiveGaps,designOverview} from './game-view.mjs';
 import {saveVersioned,loadVersioned} from './versioned-save.mjs';
 import {collectWorldSource} from './world-source.mjs';
 import {cardContext,checkConnection,ttRequest} from './tt-local.mjs';
@@ -19,6 +21,8 @@ export function mountStudio(toggle,legacy) {
       <section data-setup>
          <div class="tge-bar">
           <select data-sample aria-label="离线示例">
+            <option value="flowers">花摊倒计时 · AI 自主设计</option>
+            <option value="music">留白指挥 · AI 自主设计</option>
             <option value="port">潮汐修船所 · 搜集与建设</option>
             <option value="tea">街角茶铺 · 采购与交付</option>
             <option value="home">梧桐巷 · 合租生活</option>
@@ -26,11 +30,12 @@ export function mountStudio(toggle,legacy) {
           <button data-demo>直接试玩</button><button data-use>载入设定</button>
         </div>
         <h3>从设定生成</h3>
-        <label>编译方式<select data-mode><option value="auto">自动组合 · 按设定选择机制</option><option value="household">合租生活 · 48 小时</option></select></label>
+        <label>编译方式<select data-mode><option value="designer">AI 自主设计 · 按世界观创作规则</option><option value="auto">模块组合 · 按设定选择机制</option><option value="household">合租生活 · 48 小时</option></select></label>
         <p data-guide></p>
         <label>设定来源<select data-card></select></label>
         <textarea data-source hidden maxlength="6000" placeholder="人物、职业、共同任务、突发问题"></textarea>
-        <input data-hint maxlength="500" placeholder="玩法偏好（可选）">
+        <textarea data-hint rows="2" maxlength="500" placeholder="玩法偏好（可选） · 写下想反复做的事、关键取舍，或希望排除的玩法"></textarea>
+        <details data-guidance><summary>查看通用设计提示词</summary><pre data-principles></pre></details>
         <div class="tge-bar"><button class="tge-primary" data-run>开始编译</button><button data-resume hidden>继续编译</button><button data-stop hidden>暂停</button></div>
         <progress data-progress value="0" max="8"></progress>
       </section>
@@ -48,17 +53,25 @@ export function mountStudio(toggle,legacy) {
     document.body.append(doc);
     const q=k=>doc.querySelector('[data-'+k+']');
     const ctx=()=>globalThis.SillyTavern.getContext();
-    const guide=()=>q('guide').textContent=q('mode').value==='auto'
+    q('principles').textContent=principles;
+    const guide=()=>{
+        const mode=q('mode').value;
+        q('guidance').hidden=mode!=='designer';
+        q('guide').textContent=mode==='designer'
+        ?'选择角色卡或填写世界设定。本地 Qwen 会根据偏好设计目标、节奏、行动与事件。校验和独立试玩通过后可离线游玩。'
+        :mode==='auto'
         ?'选择角色卡或填写世界设定。描述一个目标和获取资源的方式。可指定“必须制作、不要交易”。本地 Qwen 逐步编译，运行可离线。'
         :'需要一位同住伙伴、一项共同任务和一个突发问题。';
+    };
     q('mode').onchange=guide;
     guide();
     function progress() {
         const auto=job?.profile==='auto';
-        const n=auto?autoSteps(job.completed):7;
+        const designer=job?.profile==='designer';
+        const n=designer?Math.max(designSteps(job.completed),job.completed.length):auto?autoSteps(job.completed):7;
         q('progress').max=n+1;
         q('progress').value=job?.completed.length||0;
-        return auto&&job.completed.length<2?'规划中':n;
+        return (auto&&job.completed.length<2)||(designer&&job.completed.length<5)?'规划中':n;
     }
     const db=globalThis.__TAURITAVERN__.api.extension.store;
     const key=id=>({namespace:'tavern-game-engine',table:'home_v1',key:id});
@@ -83,7 +96,7 @@ export function mountStudio(toggle,legacy) {
             lock(true);
             try {await fn()}
             catch(err) {note(controller?.signal.aborted?'已暂停，下一次从上个断点继续。':err.message)}
-            finally {controller=null;lock(false);q('resume').hidden=!job}
+            finally {controller=null;lock(false);q('resume').hidden=!job;resumeLabel()}
         };
     }
     const addOption=(select,title,id)=>select.add(new Option(title,id));
@@ -107,7 +120,11 @@ export function mountStudio(toggle,legacy) {
         }
         if(id) list.value=id;
     }
+    function resumeLabel() {
+        q('resume').textContent=job?.blocked?'重新设计行动与事件':'继续编译';
+    }
     function refreshJob() {
+        resumeLabel();
         q('resume').hidden=!job;
         const total=progress();
         if(job) {
@@ -150,17 +167,28 @@ export function mountStudio(toggle,legacy) {
         q('board').hidden=false;q('setup').hidden=true;
         q('title').textContent=game.name;
         q('goal').textContent=pack.meta.goal;
-        q('plan').hidden=!pack.meta.modules;
-        if(pack.meta.modules) {
+        const design=game.report?.design;
+        q('plan').hidden=!pack.meta.modules&&!design;
+        q('links').classList.toggle('tge-rules',Boolean(design));
+        let rows=[];
+        if(design) {
+            q('summary').textContent='AI 设计思路与生效规则';
+            rows=designOverview(pack,design);
+            const repeat=game.report.quality.repeatedWins||[];
+            if(repeat.length) {
+                const names=repeat.map(id=>pack.actions.find(a=>a.id===id)?.name);
+                rows.unshift('平衡提示 · 试玩中只重复单个行动也能获胜。涉及 '+names.join('、'));
+            }
+        } else if(pack.meta.modules) {
             const {target,modules,edges}=pack.meta;
             q('summary').textContent=[modes[target],...modules.map(id=>catalog[id])].join(' · ');
-            const rows=pack.meta.flow?.slice()||edges.map(({input,id,output})=>[input&&pack.fields[input].name,catalog[id]||modes[id],pack.fields[output].name].filter(Boolean).join(' → '));
+            rows=pack.meta.flow?.slice()||edges.map(({input,id,output})=>[input&&pack.fields[input].name,catalog[id]||modes[id],pack.fields[output].name].filter(Boolean).join(' → '));
             for(const id of game.report.composition.removed||[]) rows.push('已排除'+catalog[id]+' · 核对偏好与目标后移除');
             for(const item of game.report.composition.selected) rows.push(item.name+'　「'+item.quote+'」');
-            q('links').replaceChildren(...rows.map(text=>{
-                const p=document.createElement('p');p.textContent=text;return p;
-            }));
         }
+        q('links').replaceChildren(...rows.map(text=>{
+            const p=document.createElement('p');p.textContent=text;return p;
+        }));
         report(game.report);
         const revision=state;
         const view=gameView(pack,state);
@@ -189,7 +217,7 @@ export function mountStudio(toggle,legacy) {
         if(log) q('game').append(log);
         if(state.status==='playing') {
             const bar=document.createElement('p');
-            bar.textContent='剩余 '+((pack.meta.hours??48)-state.tick)+' 小时 · '+objectiveGaps(pack,state).join(' · ')+(state.pending.length?' · 有 '+state.pending.length+' 项延迟结果待结算':'');
+            bar.textContent='剩余 '+((pack.meta.duration??pack.meta.hours??48)-state.tick)+' '+view.unit+' · '+objectiveGaps(pack,state).join(' · ')+(state.pending.length?' · 有 '+state.pending.length+' 项延迟结果待结算':'');
             top.append(bar);
         }
     }
@@ -230,21 +258,23 @@ export function mountStudio(toggle,legacy) {
     q('again').onclick=task(()=>publish(game.initial,game.name,game.report));
     async function sample() {
         const id=q('sample').value;
-        const file=id==='home'?'home-example':id==='port'?'port-example':'tea-example';
+        if(!/^[a-z]+$/.test(id)) throw Error('无效示例');
+        const file=id+'-example';
         const res=await fetch(new URL('./'+file+'.json',import.meta.url));
         if(!res.ok) throw Error('无法读取示例');
         return res.json();
     }
     q('use').onclick=task(async()=>{
-        q('source').value=(await sample()).source;
-        q('mode').value=q('sample').value==='home'?'household':'auto';guide();
+        const example=await sample();
+        q('source').value=example.source;
+        q('mode').value=example.profile||(q('sample').value==='home'?'household':'auto');guide();
         q('card').value='world';q('source').hidden=false;
-        q('hint').value='';
+        q('hint').value=example.preference||'';
         note('已载入世界设定，可编辑后重新编译。');
     });
     q('demo').onclick=task(async()=>{
         const example=await sample();
-        const profile=q('sample').value==='home'?'household':'auto';
+        const profile=example.profile||(q('sample').value==='home'?'household':'auto');
         const template=profile==='household'?await (await fetch(new URL('./life.json',import.meta.url))).json():undefined;
         const {pack,report:summary,parts}=await compileWorld({...example,profile,template});
         if(summary.status!=='ready') throw Error('示例校验失败');
@@ -267,7 +297,7 @@ export function mountStudio(toggle,legacy) {
             const source=avatar==='world'?q('source').value.trim():
                 (await collectWorldSource(await cardContext(avatar))).source;
             if(!source||source.length>6000) throw Error('本模式需要 1 至 6000 字设定');
-            const name=avatar==='world'?'合租生活':q('card').selectedOptions[0].textContent;
+            const name=avatar==='world'?(q('mode').value==='household'?'合租生活':'世界设定'):q('card').selectedOptions[0].textContent;
             const next={version:2,profile:q('mode').value,model,avatar,name,source,preference:q('hint').value,completed:[],history:[],calls:0};
             await write('checkpoint',next);
             job=next;refreshJob();
@@ -286,6 +316,9 @@ export function mountStudio(toggle,legacy) {
             report(job.completed);
         };
         const profile=job.profile||'household';
+        if(profile==='designer'&&resume&&job.blocked) {
+            await checkpoint({completed:job.completed.slice(0,4),history:[],feedback:job.blocked,blocked:null});
+        }
         let template;
         if(profile==='household') {
             const res=await fetch(new URL('./life.json',import.meta.url),{signal});
@@ -294,17 +327,24 @@ export function mountStudio(toggle,legacy) {
         }
         const result=await compileWorld({...job,profile,template,request,signal,onProgress,
             checkpoint:completed=>checkpoint({completed})});
+        if(profile==='designer'&&result.report.status!=='ready') {
+            await checkpoint({blocked:result.report.reasons});
+        }
         report(result.report);
         if(result.report.status!=='ready') throw Error('未通过独立校验 · '+result.report.reasons.join('、'));
         const review=await playReview(result.pack,{request,signal,onProgress,history:job.history,
             checkpoint:history=>checkpoint({history})});
         signal.throwIfAborted();
         const summary={...result.report,review,parts:result.parts,model,calls:job.calls};
-        await publish(result.pack,profile==='auto'?result.pack.meta.title:job.name,summary);
+        if(profile==='designer'&&review.status==='won'&&review.history.length>1&&new Set(review.history).size===1) {
+            const ids=summary.quality.repeatedWins;
+            if(!ids.includes(review.history[0])) ids.push(review.history[0]);
+        }
+        await publish(result.pack,profile==='household'?job.name:result.pack.meta.title,summary);
         await db.deleteJson(key('checkpoint'));
         job=null;
         q('progress').value=q('progress').max;
-        note('编译通过 · '+summary.quality.seeds+' 个种子 · 独立试玩 '+review.history.length+' 步'+(review.status==='won'?'达成目标':'到期未达标')+' · 已存为新项目');
+        note('编译通过 · '+summary.quality.seeds+' 个种子 · 独立试玩 '+review.history.length+' 步'+(review.status==='won'?'达成目标':'未达标')+' · 已存为新项目');
     }
     q('run').onclick=task(()=>start(false));
     q('resume').onclick=task(()=>start(true));
