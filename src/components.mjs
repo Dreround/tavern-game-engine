@@ -70,6 +70,7 @@ export function storyComponent(base,spec){
  const ids=new Set();
  for(const s of spec.scenes){
  if(typeof s.id!=='string'||!/^gen_[a-z0-9_]{1,20}$/.test(s.id)||ids.has(s.id)||typeof s.name!=='string'||!s.name.trim()||s.name.length>60||!Array.isArray(s.when)||s.when.length>6||!Array.isArray(s.choices)||s.choices.length<2||s.choices.length>4)throw Error('story scene');
+ if(s.urgent!==undefined&&typeof s.urgent!=='boolean')throw Error('urgent scene');if(s.urgent&&!s.choices.some(x=>!x.cost))throw Error('urgent scene needs free choice');
  ids.add(s.id);const field=s.id+'_state';if(Object.hasOwn(p.fields,field))throw Error('story collision');
  p.fields[field]={min:0,max:s.choices.length+1,initial:0};
  const event={id:s.id+'_open',name:s.name,when:[...s.when,{field,op:'eq',value:0}],chance:s.chance??100,maxTriggers:1,effects:[{op:'set',field,value:1}]};
@@ -77,7 +78,10 @@ export function storyComponent(base,spec){
  p.events.push(event);
  for(let i=0;i<s.choices.length;i++){const x=s.choices[i];if(typeof x.name!=='string'||!x.name.trim()||x.name.length>60||!Array.isArray(x.changes)||x.changes.length>4)throw Error('story choice');
  const effects=[];for(const y of x.changes){if(!Object.hasOwn(base.fields,y.field)||/^(inv_|weight_|equip_|quest_)/.test(y.field)||['hour','location'].includes(y.field)||!Number.isSafeInteger(y.amount)||Math.abs(y.amount)>1000000)throw Error('story change');effects.push({op:'add',field:y.field,value:y.amount})}
- p.actions.push({id:s.id+'_choice_'+i,name:s.name+'：'+x.name,hours:x.hours??1,when:[{field,op:'eq',value:1}],effects:[...effects,{op:'set',field,value:i+2}]});
+ const when=[{field,op:'eq',value:1}];
+ if(x.cost){const y=x.cost;if(!Object.hasOwn(base.fields,y.field)||/^(inv_|weight_|equip_|quest_)/.test(y.field)||['hour','location'].includes(y.field)||!Number.isSafeInteger(y.amount)||y.amount<1||effects.some(z=>z.field===y.field))throw Error('story cost');when.push({field:y.field,op:'gte',value:p.fields[y.field].min+y.amount});effects.push({op:'add',field:y.field,value:-y.amount})}
+ const delayed=[];if(x.later){const d=x.later;if(!Number.isInteger(d.after)||d.after<1||d.after>1000||!Array.isArray(d.changes)||!d.changes.length||d.changes.length>4)throw Error('story delay');for(const y of d.changes)if(!Object.hasOwn(base.fields,y.field)||/^(inv_|weight_|equip_|quest_)/.test(y.field)||['hour','location'].includes(y.field)||!Number.isSafeInteger(y.amount)||Math.abs(y.amount)>1000000)throw Error('story delayed change');delayed.push({after:d.after,name:s.name+'：后续影响',effects:d.changes.map(y=>({op:'add',field:y.field,value:y.amount}))})}
+ p.actions.push({id:s.id+'_choice_'+i,name:s.name+'：'+x.name,hours:x.hours??1,urgent:s.urgent??false,when,effects:[...effects,{op:'set',field,value:i+2}],delayed});
  }
  }
  return compile(p);
