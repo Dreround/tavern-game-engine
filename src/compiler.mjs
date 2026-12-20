@@ -1,9 +1,12 @@
+import {compileHome} from './household.mjs';
 import{applyComponent}from './components.mjs';
 import{compactContext}from './compile-context.mjs';
 import{optimizeQuality}from './quality-optimize.mjs';
 import{mechanismOrder,applyMechanism,mechanismPrompt}from './mechanisms.mjs';
 import{compile,create,legal,step,replay}from './engine.mjs';
-export async function compileWorld({source,preference='',template,request,signal,onProgress=()=>{},seeds=20}){
+export async function compileWorld(options){
+ if(options.profile==='household') return compileHome(options);
+ const {source,preference='',template,request,signal,onProgress=()=>{},seeds=20}=options;
  if(typeof source!=='string'||!source.trim()||source.length>30000||typeof preference!=='string'||preference.length>2000||!Number.isInteger(seeds)||seeds<1||seeds>100)throw Error('invalid input');
  const check=()=>{if(signal?.aborted)throw Error('cancelled')};
  const emit=(stage,detail)=>{check();onProgress({stage,detail})};
