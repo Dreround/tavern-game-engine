@@ -17,8 +17,10 @@ export function mountStudio(toggle,legacy) {
     doc.innerHTML=`
     <header><strong>游戏工坊</strong><button data-close>关闭</button></header>
     <section class="tge-content">
-      <div class="tge-bar"><select data-slots aria-label="已编译项目"></select><button data-load>继续游戏</button><button data-new>新建</button></div>
+      <div class="tge-bar"><select data-slots aria-label="已编译项目"></select><button data-load>继续游戏</button><button data-new>新建</button><button data-rename>重命名</button></div>
+      <div data-rename-panel hidden class="tge-bar"><input data-rename-name maxlength="80" aria-label="新项目名称"><button data-rename-save>保存名称</button><button data-rename-cancel>取消</button></div>
       <section data-setup>
+        <label>项目名称<input data-project-name maxlength="80" placeholder="例如：末日基地经营（必填）"></label>
         <h3>从设定生成</h3>
         <label>编译方式<select data-mode><option value="designer">AI 自主设计 · 按世界观创作规则</option><option value="auto">模块组合 · 按设定选择机制</option><option value="household">合租生活 · 48 小时</option></select></label>
         <p data-guide></p>
@@ -85,7 +87,7 @@ export function mountStudio(toggle,legacy) {
     let busy=false, controller, narrator, game, selected, job;
     function lock(value) {
         busy=value;
-        for(const name of ['run','mode','resume','new','save','read','again','slots','load','card','source','hint','polish','expand','recommend','pref-result','pref-accept','pref-retry','pref-dismiss','pref-undo'])
+        for(const name of ['run','project-name','rename','rename-name','rename-save','rename-cancel','mode','resume','new','save','read','again','slots','load','card','source','hint','polish','expand','recommend','pref-result','pref-accept','pref-retry','pref-dismiss','pref-undo'])
             q(name).disabled=value;
         q('stop').hidden=!controller;
         q('game').inert=value;
@@ -116,7 +118,7 @@ export function mountStudio(toggle,legacy) {
         const keys=await db.listKeys({namespace:'tavern-game-engine',table:'home_v1'});
         for(const k of keys.filter(k=>k.startsWith('run-'))) {
             const slot=await read(k);
-            if(slot) addOption(list,slot.name+' · '+k.slice(4,9),k);
+            if(slot) addOption(list,slot.name+(slot.sourceName?' · '+slot.sourceName:'')+' · '+k.slice(4,9),k);
         }
         if(id) list.value=id;
     }
@@ -128,6 +130,7 @@ export function mountStudio(toggle,legacy) {
         q('resume').hidden=!job;
         const total=progress();
         if(job) {
+            q('project-name').value=job.projectName||job.name||'';
             q('mode').value=job.profile||'household';guide();
             q('card').value=job.avatar;
             q('source').hidden=job.avatar!=='world';
@@ -162,7 +165,7 @@ export function mountStudio(toggle,legacy) {
                 q('board').hidden=true;q('setup').hidden=false;
                 q('mode').value='designer';guide();
                 q('card').value=avatar;q('source').hidden=true;
-                q('hint').value='';clearPref();q('run').textContent='开始编译';
+                q('hint').value='';q('project-name').value='';clearPref();q('run').textContent='开始编译';
                 note(job?'已有未完成任务，开始编译前需确认替换。':'已选择角色卡，可开始编译。');
             }
         })();
@@ -266,12 +269,12 @@ export function mountStudio(toggle,legacy) {
     q('new').onclick=()=>{
         narrator?.abort();clearPref();
         q('board').hidden=true;q('setup').hidden=false;
-        note('');report([]);cards();refreshJob();
+        note('');report([]);cards();refreshJob();if(!job)q('project-name').value='';
     };
     function show() {
         const {pack,state}=game;
         q('board').hidden=false;q('setup').hidden=true;
-        q('title').textContent=game.name;
+        q('title').textContent=game.name+(game.gameTitle&&game.gameTitle!==game.name?' · '+game.gameTitle:'');
         q('goal').textContent=pack.meta.goal;
         const design=game.report?.design;
         q('plan').hidden=!pack.meta.modules&&!design;
@@ -304,7 +307,7 @@ export function mountStudio(toggle,legacy) {
             const r=executeIntent(pack,state,id);
             const journal=[...game.journal,{type:'action',id}];
             const auto=await saveVersioned(game.initial,game.seed,journal);
-            await write(selected,{name:game.name,report:game.report,auto,manual:game.manual});
+            await write(selected,{name:game.name,sourceName:game.sourceName||'',gameTitle:game.gameTitle||game.name,report:game.report,auto,manual:game.manual});
             Object.assign(game,{journal,state:r.state,auto});
             narrator?.abort();
             show();
@@ -344,24 +347,42 @@ export function mountStudio(toggle,legacy) {
         note('回放校验通过 · '+game.journal.length+' 次行动 · 种子 '+game.seed);
     }
     q('load').onclick=task(()=>restore(q('slots').value));
+    let renameId;
+    q('rename').onclick=task(async()=>{
+        renameId=q('slots').value;
+        if(!renameId)throw Error('请先选择项目');
+        const stored=await read(renameId);
+        if(!stored)throw Error('项目不存在');
+        q('rename-name').value=stored.name;q('rename-panel').hidden=false;
+    });
+    q('rename-cancel').onclick=()=>{q('rename-panel').hidden=true;renameId=null};
+    q('rename-save').onclick=task(async()=>{
+        const name=q('rename-name').value.trim();
+        if(!name||name.length>80)throw Error('请输入1至80字项目名称');
+        const stored=await read(renameId);
+        if(!stored)throw Error('项目不存在');
+        await write(renameId,{...stored,name});
+        if(selected===renameId&&game){game.name=name;show()}
+        await slots(renameId);q('rename-panel').hidden=true;renameId=null;note('项目已重命名，存档未改变。');
+    });
     q('save').onclick=task(async()=>{
         const {name,report,auto}=game;
-        await write(selected,{name,report,auto,manual:auto});
+        await write(selected,{name,sourceName:game.sourceName||'',gameTitle:game.gameTitle||game.name,report,auto,manual:auto});
         game.manual=auto;
         note('手动存档已保存 · '+game.journal.length+' 次行动');
     });
     q('read').onclick=task(()=>restore(selected,true));
-    async function publish(pack,name,summary) {
+    async function publish(pack,name,summary,sourceName='',gameTitle=pack.meta.title||name) {
         const id='run-'+crypto.randomUUID();
         const seed=crypto.getRandomValues(new Uint32Array(1))[0]||1;
         const auto=await saveVersioned(pack,seed,[]);
         // Verify exactly what TT will persist before creating a visible project.
         await loadVersioned(JSON.parse(JSON.stringify(auto)));
-        await write(id,{name,report:summary,auto,manual:null});
+        await write(id,{name,sourceName,gameTitle,report:summary,auto,manual:null});
         await slots(id);
         await restore(id);
     }
-    q('again').onclick=task(()=>publish(game.initial,game.name,game.report));
+    q('again').onclick=task(()=>publish(game.initial,game.name+'（新开局）',game.report,game.sourceName,game.gameTitle));
     q('stop').onclick=()=>controller?.abort();
 
     async function start(resume) {
@@ -378,7 +399,9 @@ export function mountStudio(toggle,legacy) {
                 (await collectWorldSource(await cardContext(avatar))).source;
             if(!source||source.length>6000) throw Error('本模式需要 1 至 6000 字设定');
             const name=avatar==='world'?(q('mode').value==='household'?'合租生活':'世界设定'):q('card').selectedOptions[0].textContent;
-            const next={version:2,profile:q('mode').value,model,avatar,name,source,preference:q('hint').value,completed:[],history:[],calls:0};
+            const projectName=q('project-name').value.trim();
+            if(!projectName)throw Error('请输入项目名称');
+            const next={version:2,projectName,profile:q('mode').value,model,avatar,name,source,preference:q('hint').value,completed:[],history:[],calls:0};
             await write('checkpoint',next);
             job=next;refreshJob();
         }
@@ -420,7 +443,7 @@ export function mountStudio(toggle,legacy) {
             const ids=summary.quality.repeatedWins;
             if(!ids.includes(review.history[0])) ids.push(review.history[0]);
         }
-        await publish(result.pack,profile==='household'?job.name:result.pack.meta.title,summary);
+        await publish(result.pack,job.projectName||job.name,summary,job.name,result.pack.meta.title||job.name);
         await db.deleteJson(key('checkpoint'));
         job=null;
         q('progress').value=q('progress').max;
