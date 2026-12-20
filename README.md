@@ -2,11 +2,14 @@
 
 面向 SillyTavern 的规则驱动游戏引擎。目标：从角色卡或世界设定生成可验证规则包，由确定性引擎负责结算，AI 负责意图识别与叙事。
 
-**当前状态：独立网页原型，尚非可安装的 SillyTavern 插件。**
+**当前状态：已提供 SillyTavern UI 扩展入口（实验版），真实酒馆尚未验证；仅支持模板试玩。**
 
-## 快速运行
+## 酒馆安装（实验版）
+在扩展 → 安装扩展中输入仓库 URL。当前仓库为私有，酒馆所在机器需具备 GitHub Git 读取权限；也可将完整仓库复制到 data/<user-handle>/extensions/tavern-game-engine 后重启酒馆。点击右下角游戏引擎。无需 Python 或额外网页服务器。模型尚未接入。
 
-需要 Python 3 和现代浏览器；测试需要 Node.js 20+。
+## 独立开发测试工作台（非插件运行要求）
+
+仅独立工作台示例使用 Python 3 启动静态服务器；自动化测试使用 Node.js 20+。
 
 ```bash
 git clone https://github.com/Dreround/tavern-game-engine.git
