@@ -85,3 +85,5 @@ src/local-model.mjs 提供串行 OpenAI-compatible JSON 请求；src/compiler.mj
 酒馆一键生成读取当前角色及内嵌启用世界书条目，调用当前 generateRaw 接口，自动编译并试玩；暂固定生存模板、仅改写名称，不读取外部世界书。取消仅在请求返回后生效，尚无后端中断。测试 node src/test-tavern.mjs。
 
 玩法提示词可选：支持生存、生活、经营三类模板；明确关键词优先，否则模型分类，失败按设定回退。经营模板含采集、出售、建设、招募和生产。当前尚不支持完整多势力策略或混合机制，编译器仍仅适配行动名称。测试 node src/test-genre.mjs。
+
+增量编译基础：src/upgrade.mjs 支持追加字段、模板、关系、行动、事件，保留原状态并按补丁/行动日志回放。尚未接入存档、AI或酒馆UI。详见 [热编译设计](docs/HOT_COMPILATION.md)，测试 node src/test-upgrade.mjs。
