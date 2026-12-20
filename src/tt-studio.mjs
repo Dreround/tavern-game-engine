@@ -15,7 +15,7 @@ export function mountStudio(toggle,legacy) {
     const doc=document.createElement('div');
     doc.id='tge-studio';doc.className='drawer-content closedDrawer';
     doc.innerHTML=`
-    <header><strong>游戏工坊</strong><button data-legacy>原版面板</button><button data-close>关闭</button></header>
+    <header><strong>游戏工坊</strong><button data-close>关闭</button></header>
     <section class="tge-content">
       <div class="tge-bar"><select data-slots aria-label="已编译项目"></select><button data-load>继续游戏</button><button data-new>新建</button></div>
       <section data-setup>
@@ -85,7 +85,7 @@ export function mountStudio(toggle,legacy) {
     let busy=false, controller, narrator, game, selected, job;
     function lock(value) {
         busy=value;
-        for(const name of ['run','mode','resume','new','save','read','again','slots','load','card','source','hint','legacy','polish','expand','recommend','pref-result','pref-accept','pref-retry','pref-dismiss','pref-undo'])
+        for(const name of ['run','mode','resume','new','save','read','again','slots','load','card','source','hint','polish','expand','recommend','pref-result','pref-accept','pref-retry','pref-dismiss','pref-undo'])
             q(name).disabled=value;
         q('stop').hidden=!controller;
         q('game').inert=value;
@@ -210,7 +210,6 @@ export function mountStudio(toggle,legacy) {
         observer.observe(document.body,{childList:true,subtree:true});
     }
     q('close').onclick=()=>closeStudio();
-    q('legacy').onclick=()=>{doc.close();legacy.hidden=false};
     let prefController, prefMode, prefOriginal, prefSnapshot;
     const prefNote=msg=>{q('pref-status').textContent=msg};
     const prefInput=()=>JSON.stringify([q('card').value,q('source').value,q('hint').value,q('mode').value]);
