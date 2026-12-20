@@ -127,3 +127,5 @@ AI 增量编译：src/patch-compiler.mjs 接收自然语言、当前规则及状
 质量优化器 src/quality-optimize.mjs：独立调用，最多两次模型修复，允许调整生成行动耗时或生成事件概率，只有试玩通过、胜局不减少且评价分提升才接受。尚未接入一键编译。
 
 一键编译自动执行质量评价与有限修复，返回 report（ready/warning/partial、质量指标、修复记录、阶段记录），酒馆面板显示报告。回退时只评价不修复；报告暂不随存档持久化。
+
+本地模型验收（开发工具，非插件依赖）：设置 TGE_ENDPOINT=http://127.0.0.1:8000/v1/chat/completions、TGE_MODEL 为实际模型名，运行 node scripts/model-benchmark.mjs。输出 model-benchmark-report.json，检查 JSON、完整慢编译（含质量修复能力）、意图、回放及调用耗时。仅允许回环地址，远程模型可使用本地隧道。TGE_JSON=1 启用 JSON 模式。
