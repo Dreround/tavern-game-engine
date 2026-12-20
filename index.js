@@ -1,6 +1,7 @@
 import {compile,create,legal,step} from './src/engine.mjs';
 import {saveVersioned,loadVersioned} from './src/versioned-save.mjs';
 import {rollbackVersion} from './src/upgrade.mjs';
+import {resolveIntent,executeIntent,narrate} from './src/runtime-ai.mjs';
 import {generatePatch} from './src/patch-compiler.mjs';
 import {compileWorld} from './src/compiler.mjs';
 import {characterSource,tavernRequest} from './src/tavern-adapter.mjs';
@@ -13,19 +14,21 @@ function mount(){
  const start=add('button','开始末日求生'),generate=add('button','一键生成'),cancel=add('button','取消编译'),save=add('button','存档'),load=add('button','读档');
  const mode=add('button','进入设计模式'),design=add('textarea',''),upgrade=add('button','应用玩法扩展');design.placeholder='例如：探索医院时触发救援任务';design.maxLength=2000;design.hidden=upgrade.hidden=true;
  const rollback=add('button','回滚最近规则版本');rollback.hidden=true;
+ const intent=add('textarea','');intent.placeholder='描述你要执行的单一行动';intent.maxLength=2000;const send=add('button','执行自然语言行动'),story=add('pre','');
  const stats=add('pre',''),actions=add('div',''),versions=add('pre','');let p,s,initial,journal=[],controller,busy=false,designMode=false;
  const context=()=>globalThis.SillyTavern?.getContext();
  const key=()=>{const c=context();const chat=c?.chatId??c?.getCurrentChatId?.();if(chat==null||chat==='')return null;return 'tge-v5:'+JSON.stringify([c?.groupId??null,c?.characterId??null,chat])};
  let active=key(),epoch=0;const sessions=new Map();
- function sync(){const next=key();if(next===active)return;controller?.abort();epoch++;if(active&&s)sessions.set(active,{p,s,initial,journal});active=next;const cached=sessions.get(active);({p,s,initial,journal} = cached||{p:undefined,s:undefined,initial:undefined,journal:[]});designMode=false;design.hidden=upgrade.hidden=rollback.hidden=true;mode.textContent='进入设计模式';if(s)render();else{stats.textContent='';versions.textContent='';actions.replaceChildren()}status.textContent=active?'聊天已切换':'请先选择聊天'}
+ function sync(){const next=key();if(next===active)return;controller?.abort();epoch++;if(active&&s)sessions.set(active,{p,s,initial,journal});active=next;const cached=sessions.get(active);({p,s,initial,journal} = cached||{p:undefined,s:undefined,initial:undefined,journal:[]});story.textContent='';intent.value='';designMode=false;design.hidden=upgrade.hidden=rollback.hidden=true;mode.textContent='进入设计模式';if(s)render();else{stats.textContent='';versions.textContent='';actions.replaceChildren()}status.textContent=active?'聊天已切换':'请先选择聊天'}
  const guard=(token)=>{sync();if(token!==epoch||!active)throw Error('聊天已切换或未选择聊天')};
  setInterval(sync,500);
  const ctx=context();if(ctx?.eventSource?.on&&ctx?.eventTypes?.CHAT_CHANGED)ctx.eventSource.on(ctx.eventTypes.CHAT_CHANGED,sync);
- function init(pack){initial=structuredClone(pack);p=pack;s=create(p);journal=[];render()}
+ function init(pack){story.textContent='';initial=structuredClone(pack);p=pack;s=create(p);journal=[];render()}
  function render(){stats.textContent=JSON.stringify({status:s.status,values:s.values,entities:s.entities,relations:s.relations,events:s.eventState},null,2);versions.textContent='规则版本 '+(1+journal.filter(e=>e.type==='patch').length);actions.replaceChildren(...legal(p,s).map(a=>{const b=document.createElement('button');b.textContent=a.name;b.disabled=designMode;const renderedEpoch=epoch;b.onclick=()=>run(()=>{guard(renderedEpoch);if(designMode)return;s=step(p,s,a.id);journal.push({type:'action',id:a.id});render()});return b}))}
  async function run(fn){sync();if(busy)return;if(!active){status.textContent='请先选择聊天';return}busy=true;const token=epoch;try{await fn(token)}catch(e){status.textContent=e.message}finally{busy=false}}
  mode.onclick=()=>{sync();if(busy||!active)return;designMode=!designMode;design.hidden=upgrade.hidden=rollback.hidden=!designMode;mode.textContent=designMode?'返回游戏模式':'进入设计模式';if(s)render()};
  cancel.onclick=()=>controller?.abort();
+ send.onclick=()=>run(async(token)=>{if(designMode||!s)throw Error('请先开始游戏并返回游戏模式');const request=tavernRequest(context());controller=new AbortController();try{const result=await resolveIntent({pack:p,state:s,input:intent.value,request,signal:controller.signal});guard(token);if(controller.signal.aborted)throw Error('cancelled');if(result.kind!=='action'){status.textContent=result.message;return}const r=executeIntent(p,s,result.id);s=r.state;journal.push({type:'action',id:result.id});intent.value='';render();story.textContent=JSON.stringify(r.facts,null,2);const text=await narrate({facts:r.facts,request,signal:controller.signal});guard(token);story.textContent=text+'\n\n'+JSON.stringify(r.facts,null,2);status.textContent='行动已结算'}finally{controller=null}});
  generate.onclick=()=>run(async(token)=>{const ctx=context(),source=characterSource(ctx),request=tavernRequest(ctx),pref=preference.value;controller=new AbortController();try{const selection=await selectGenre({source,preference:pref,request,signal:controller.signal});const r=await fetch(new URL('./src/'+selection.genre+'.json',import.meta.url));if(!r.ok)throw Error('模板加载失败');const result=await compileWorld({source,preference:pref,template:await r.json(),request,signal:controller.signal,onProgress:e=>status.textContent=e.detail});if(controller.signal.aborted)throw Error('cancelled');guard(token);init(result.pack);status.textContent=(result.fallback||selection.fallback)?'生成完成（模板回退）':'生成完成（名称适配）'}finally{controller=null}});
  upgrade.onclick=()=>run(async(token)=>{if(!designMode||!s)throw Error('请先开始游戏并进入设计模式');const scope=key();controller=new AbortController();try{const result=await generatePatch({initial,seed:s.seed,journal,instruction:design.value,request:tavernRequest(context()),signal:controller.signal,onProgress:e=>status.textContent=e.stage+' '+(e.attempt||'')+' '+(e.error||'')});if(controller.signal.aborted||scope!==key())throw Error('取消或聊天已切换');guard(token);p=result.pack;s=result.state;journal=result.journal;render();status.textContent='扩展成功：'+result.report.runs+'局模拟通过'}finally{controller=null}});
  rollback.onclick=()=>run(()=>{if(!designMode||!s)throw Error('请进入设计模式');if(!globalThis.confirm('回滚将撤销最近一次规则修改及其后所有行动，是否继续？'))return;const r=rollbackVersion(initial,s.seed,journal);p=r.pack;s=r.state;journal=r.journal;render();status.textContent='已回滚，撤销 '+r.discarded+' 条记录'});
