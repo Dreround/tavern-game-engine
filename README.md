@@ -119,3 +119,5 @@ AI 增量编译：src/patch-compiler.mjs 接收自然语言、当前规则及状
 慢编译升级：自动提取摘要、适配名称、生成最多5个新字段、5个新行动和5个新事件。每阶段最多3次尝试，静态检查和多策略回放通过后才接受；失败保留上一有效规则包。生成效果仅允许修改 gen_ 字段，尚不能自动组合地图、库存、战斗和任务模块。测试 node src/test-compiler.mjs。
 
 高级机制自动编译：src/mechanisms.mjs 注册 inventory、equipment、spatial、combat、quests，模型选择后按固定依赖顺序生成配置，每阶段校验、试玩及回退。测试 node src/test-mechanisms.mjs。战斗依赖已有实体模板，当前慢编译尚不能生成实体模板；胜负目标仍来自基础模板。
+
+世界生成：慢编译新增实体模板、关系字段、一次性遭遇事件与胜利目标阶段。新目标不能初始达成，必须至少有一次自动试玩获胜；保留原失败条件。测试 node src/test-generated-world.mjs。尚未生成NPC自主行为、关系交互或验证目标与全部机制关联。
