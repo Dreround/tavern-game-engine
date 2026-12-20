@@ -115,7 +115,7 @@ function patch(data,value) {
 }
 const summaryFields=fields=>fields.map(f=>[f.name,f.start,f.cap,f.use]);
 export async function compileDesign({source,preference='',request,completed=[],checkpoint=async()=>{},
-    onProgress=()=>{},signal,seeds=60,feedback}) {
+    onProgress=()=>{},signal,seeds=60,feedback,gameplayPlan}) {
     check(typeof source==='string'&&source.trim()&&source.length<=6000&&typeof preference==='string'&&preference.length<=2000,
         '需要 1 至 6000 字符的原文和 2000 字符以内的偏好');
     check(Array.isArray(completed)&&completed.length<=24,'设计断点无效');
@@ -137,7 +137,7 @@ export async function compileDesign({source,preference='',request,completed=[],c
             let raw,result,proposal;
             try {
                 const messages=[{role:'system',content:principles+'\n'+prompt},
-                    {role:'user',content:JSON.stringify({preference,...context})}];
+                    {role:'user',content:JSON.stringify({preference,...(gameplayPlan?{gameplayPlan}:{}),...context})}];
                 if(correction&&compact[kind]) {
                     const {current,fields_name_start_cap_use:fields,goals,untested,old,observed,mustChange,mustTest}=context;
                     const allowed=fields.map(([name,start,cap])=>[name,start,cap]);
@@ -170,7 +170,7 @@ export async function compileDesign({source,preference='',request,completed=[],c
             v.refs.every(n=>Number.isInteger(n)&&Object.hasOwn(spans,n)),'refs 需要有效的片段整数编号');
         return {premise:textValue(v.premise,'premise',160),quotes:v.refs.map(n=>spans[n])};
     },240);
-    const design=await collect('核心乐趣与玩法设计',prompts.design,premise,
+    const design=await collect('核心乐趣与玩法设计',prompts.design+(gameplayPlan?' 依据全局设计方案，优先实现系统联动与阶段解锁；机制最多4条。':'') ,premise,
         v=>readDesign(v,source+'\n'+preference),420);
     const {goals,indicators}=await collect('目标与失败条件',prompts.goals,{design},v=>{
         object(v,['win','lose']);
@@ -191,14 +191,14 @@ export async function compileDesign({source,preference='',request,completed=[],c
         rulesFor(design,schema).goals(goals);
         return {goals,indicators:schema};
     },200);
-    const fields=await collect('辅助状态契约',prompts.fields,{registered:indicators,design},v=>{
+    const fields=await collect('辅助状态契约',prompts.fields+(gameplayPlan?' 按系统接口登记必要字段，最多补充5项，总数最多8项。':'') ,{registered:indicators,design},v=>{
         object(v,['fields']);
-        check(Array.isArray(v.fields)&&v.fields.length<=3,'只补充最多三个辅助变量');
+        check(Array.isArray(v.fields)&&v.fields.length<=(gameplayPlan?Math.min(5,8-indicators.length):3),'辅助变量超出预算');
         return readFields({fields:[...indicators,...v.fields]});
     },420);
     const labels=summaryFields(fields);
     const schema={design,fields_name_start_cap_use:labels};
-    const menu=await collect('行动与事件草案',prompts.menu,{...schema,goals,premise,previousProblems:feedback},readMenu,400);
+    const menu=await collect('行动与事件草案',prompts.menu+(gameplayPlan?' 完整模式优先6至10项行动、3至5项事件，明确跨系统资源流、阶段解锁及至少两条发展路线；仍须遵守有限期限。':'') ,{...schema,goals,premise,previousProblems:feedback},readMenu,400);
     const read=rulesFor(design,fields,menu);
     const actions=[],events=[];
     const location=design.places.length?locationHelp:'';
@@ -262,6 +262,6 @@ export async function compileDesign({source,preference='',request,completed=[],c
         result=diagnose(data,seeds,signal);
     }
     check(completed.length<=parts.length,'断点与本轮设计不匹配');
-    result.report.design={...premise,...design,fields,menu,repairs:history};
+    result.report.design={...(gameplayPlan?{gameplayPlan}:{}),...premise,...design,fields,menu,repairs:history};
     return {...result,parts};
 }
