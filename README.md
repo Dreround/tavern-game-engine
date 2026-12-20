@@ -139,3 +139,5 @@ AI 增量编译：src/patch-compiler.mjs 接收自然语言、当前规则及状
 外部世界书通过 SillyTavern release 的 getContext().loadWorldInfo 读取角色主世界书、聊天世界书及玩家填写的额外名称；精确重复条目去重，禁用条目排除。全局、人格及角色辅助世界书暂需手动填写名称。参考 https://github.com/SillyTavern/SillyTavern/blob/release/public/scripts/st-context.js 。
 
 游戏界面动态显示属性、合法行动及耗时消耗、背包、装备、任务、人物与事件日志；原始状态及编译报告移入折叠调试区。当前人物仅显示模板与ID，未实现完整可见性隔离或地图绘制。
+
+慢编译在生成NPC模板后自动生成周期自主行为及定向人物关系交互，最多各3条；行为仅修改自身属性，交互仅修改生成的关系。人物面板展示属性及玩家关系，尚未实现完整可见性隔离。
