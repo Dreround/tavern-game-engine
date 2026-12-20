@@ -457,6 +457,27 @@
           "value": 99
         }
       ]
+    },
+    {
+      "id": "bond",
+      "name": "与幸存者建立友谊",
+      "target": "survivor",
+      "hours": 1,
+      "when": [],
+      "relationWhen": [
+        {
+          "field": "rapport",
+          "op": "lte",
+          "value": 90
+        }
+      ],
+      "effects": [
+        {
+          "op": "relationAdd",
+          "relation": "rapport",
+          "value": 10
+        }
+      ]
     }
   ],
   "events": [
@@ -787,6 +808,13 @@
           ]
         }
       ]
+    }
+  },
+  "relations": {
+    "rapport": {
+      "min": 0,
+      "max": 100,
+      "initial": 0
     }
   }
 }
