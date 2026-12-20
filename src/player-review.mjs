@@ -10,7 +10,7 @@ export async function playReview(pack,{request,signal,history=[],checkpoint=asyn
     if(history.length>budget) throw Error('试玩轨迹过长');
     while (state.status==='playing') {
         signal?.throwIfAborted();
-        if(state.history.length>=budget) throw Error('独立试玩超出回合预算');
+        if(state.history.length>=budget){if(pack.meta?.lifecycle==='open')break;throw Error('独立试玩超出回合预算');}
         const view=gameView(pack,state);
         if(!view.actions.length) throw Error('独立试玩遇到空动作');
         // Prevent the test agent from bouncing between rooms without doing anything.
