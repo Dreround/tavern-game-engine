@@ -379,6 +379,29 @@
           ]
         }
       ]
+    },
+    {
+      "id": "rescue",
+      "name": "搜救幸存者",
+      "hours": 4,
+      "when": [
+        {
+          "field": "energy",
+          "op": "gte",
+          "value": 30
+        }
+      ],
+      "effects": [
+        {
+          "field": "energy",
+          "op": "add",
+          "value": -30
+        },
+        {
+          "op": "spawn",
+          "template": "survivor"
+        }
+      ]
     }
   ],
   "events": [
@@ -593,5 +616,21 @@
       "op": "eq",
       "value": 0
     }
-  ]
+  ],
+  "templates": {
+    "survivor": {
+      "fields": {
+        "health": {
+          "min": 0,
+          "max": 100,
+          "initial": 70
+        },
+        "trust": {
+          "min": 0,
+          "max": 100,
+          "initial": 20
+        }
+      }
+    }
+  }
 }
