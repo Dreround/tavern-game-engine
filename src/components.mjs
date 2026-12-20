@@ -46,7 +46,7 @@ export function eventComponent(base,spec){
  if(typeof x.id!=='string'||!/^gen_[a-z0-9_]{1,24}$/.test(x.id)||typeof x.name!=='string'||!x.name.trim()||x.name.length>60||!Array.isArray(x.when)||x.when.length>6||!Array.isArray(x.changes)||x.changes.length>4)throw Error('event spec');
  for(const y of x.changes)if(!Object.hasOwn(p.fields,y.field)||/^(inv_|weight_|equip_|quest_)/.test(y.field)||['hour','location'].includes(y.field)||!Number.isSafeInteger(y.amount)||Math.abs(y.amount)>1000000)throw Error('event change');
  const event={id:x.id,name:x.name,when:x.when,chance:x.chance??100,maxTriggers:x.repeat??1,cooldown:x.cooldown??0,effects:x.changes.map(y=>({op:'add',field:y.field,value:y.amount}))};
- for(const k of ['action','requires','excludes'])if(x[k]!==undefined)event[k]=x[k];
+ for(const k of ['action','requires','excludes','guard'])if(x[k]!==undefined)event[k]=x[k];
  p.events.push(event);
  }return compile(p);
 }
@@ -55,6 +55,7 @@ export function interactionComponent(base,spec){
  for(const x of spec.interactions){
  if(typeof x.id!=='string'||!/^gen_[a-z0-9_]{1,24}$/.test(x.id)||typeof x.name!=='string'||!x.name.trim()||x.name.length>60||!Object.hasOwn(p.templates||{},x.target)||!Object.hasOwn(p.relations||{},x.relation)||!Number.isInteger(x.change)||Math.abs(x.change)>100||!x.change)throw Error('interaction');
  const a={id:x.id,name:x.name,target:x.target,hours:x.hours??1,when:[],effects:[{op:'relationAdd',relation:x.relation,value:x.change}]};
+ if(x.guard!==undefined)a.guard=x.guard;
  if(x.minimum!==undefined)a.relationWhen=[{field:x.relation,op:'gte',value:x.minimum}];
  if(x.cost){const y=x.cost;if(!Object.hasOwn(p.fields,y.field)||/^(inv_|weight_|equip_|quest_)/.test(y.field)||['hour','location'].includes(y.field)||!Number.isSafeInteger(y.amount)||y.amount<1)throw Error('interaction cost');a.when.push({field:y.field,op:'gte',value:p.fields[y.field].min+y.amount});a.effects.push({op:'add',field:y.field,value:-y.amount})}
  if(p.spatial&&Object.hasOwn(p.templates[x.target].fields,'location'))a.spatialLocal=true;
@@ -72,7 +73,7 @@ export function storyComponent(base,spec){
  ids.add(s.id);const field=s.id+'_state';if(Object.hasOwn(p.fields,field))throw Error('story collision');
  p.fields[field]={min:0,max:s.choices.length+1,initial:0};
  const event={id:s.id+'_open',name:s.name,when:[...s.when,{field,op:'eq',value:0}],chance:s.chance??100,maxTriggers:1,effects:[{op:'set',field,value:1}]};
- for(const k of ['requires','excludes','action'])if(s[k]!==undefined)event[k]=s[k];
+ for(const k of ['requires','excludes','action','guard'])if(s[k]!==undefined)event[k]=s[k];
  p.events.push(event);
  for(let i=0;i<s.choices.length;i++){const x=s.choices[i];if(typeof x.name!=='string'||!x.name.trim()||x.name.length>60||!Array.isArray(x.changes)||x.changes.length>4)throw Error('story choice');
  const effects=[];for(const y of x.changes){if(!Object.hasOwn(base.fields,y.field)||/^(inv_|weight_|equip_|quest_)/.test(y.field)||['hour','location'].includes(y.field)||!Number.isSafeInteger(y.amount)||Math.abs(y.amount)>1000000)throw Error('story change');effects.push({op:'add',field:y.field,value:y.amount})}
