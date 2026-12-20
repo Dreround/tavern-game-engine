@@ -105,3 +105,5 @@ AI 增量编译：src/patch-compiler.mjs 接收自然语言、当前规则及状
 空间实体：map.entities 按模板指定 start 与 local（默认true）；NPC拥有独立location，同地点才允许目标行动。周期行为可指定 from/destination，经道路验证后编译为位置变化。测试 node src/test-spatial-entities.mjs。NPC移动目前为周期瞬时变化，不模拟道路耗时/成本。
 
 库存基础：src/inventory.mjs 将物品、仓库、重量容量、有限库存、配方及固定数量转移编译为DSL；inventoryView提供展示数据。现有模板未默认启用。直接修改库存字段的热补丁尚未受专门保护，暂不用于AI热更新。装备、动态实体库存、交易定价及区域恢复待开发。测试 node src/test-inventory.mjs。
+
+装备基础：src/equipment.mjs 支持装备栏、持有检查、卸下、装备物品转移限制及属性增益查询。引擎行动提交及规则迁移检查库存重量与装备持有不变量。增益尚未参与战斗结算；耐久、临时状态及完整热补丁静态保护待实现。测试 node src/test-equipment.mjs。
