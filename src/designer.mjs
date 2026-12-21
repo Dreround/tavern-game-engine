@@ -62,7 +62,7 @@ function focusRepair(data,result) {
     const index=id=>Number(id?.slice(1))||0;
     const action=(i,reason)=>({part:'action',name:data.menu.actions[i],old:data.actions[i],reason});
     const event=(i,reason)=>({part:'event',name:data.menu.events[i],old:data.events[i],reason});
-    const unseen=index(q?.unseenEvents[0]);
+    const unseen=index(q?.unseenEvents?.[0]);
     if(!q) return event(0,'event');
     if(q.errors.length) return action(0,'deadlock');
     if(mustChange.length) return action(index(q.neverLegal[0]),'unchanged');
@@ -212,7 +212,7 @@ export async function compileDesign({source,preference='',request,completed=[],c
                 check(!actions.some(a=>JSON.stringify(read.action(a,i).effects)===JSON.stringify(read.action(v,i).effects)
                     &&!a.later&&!v.later&&a.at===v.at&&a.cost===v.cost),'和已有行动产生相同结果，请设计不同取舍');
                 return v;
-            },224,undefined,'action');
+            },gameplayPlan?640:224,undefined,'action');
         actions.push(rule);
     }
     for(const [i,name] of menu.events.entries()) {
@@ -220,7 +220,7 @@ export async function compileDesign({source,preference='',request,completed=[],c
             &&![...actions,...events].some(a=>a.when?.some(row=>row[0]===f.name)||a.pay?.[f.name])).map(f=>f.name);
         const rule=await collect('事件 · '+name,prompts.event+(gameplayPlan?' 可选 every:整数 表示每隔指定时间单位触发检查，不与 on 共用；times 必须覆盖预期周期次数；开放模式 times:0 表示无限重复。可选 set:{字段名:整数} 用于阶段转换，不与 delta 重复。':'')+location+(i?previousEventHelp:'')+compareHelp,
             {...brief,untested,actions:actions.map(a=>[a.delta,a.pay,a.set]),written:events.map((r,j)=>[menu.events[j],r.when,r.delta,r.set]),current:name},
-            v=>{read.event(v,i);return v},224,undefined,'event');
+            v=>{read.event(v,i);return v},gameplayPlan?640:224,undefined,'event');
         events.push(rule);
     }
     let data={design,fields,goals,menu,actions,events};
