@@ -68,7 +68,7 @@ export function mountStudio(toggle,legacy) {
         const mode=q('mode').value;
         q('guidance').hidden=!['designer','full'].includes(mode);
         q('guide').textContent=['designer','full'].includes(mode)
-        ?'选择角色卡或填写世界设定。本地 Qwen 会根据偏好设计目标、节奏、行动与事件。校验和独立试玩通过后可离线游玩。'
+        ?'选择角色卡或填写世界设定。酒馆当前模型将逐步设计玩法、子系统、人物、事件与剧情。校验和独立试玩通过后可离线游玩。'
         :mode==='auto'
         ?'选择角色卡或填写世界设定。描述一个目标和获取资源的方式。可指定“必须制作、不要交易”。本地 Qwen 逐步编译，运行可离线。'
         :'需要一位同住伙伴、一项共同任务和一个突发问题。';
@@ -145,7 +145,7 @@ export function mountStudio(toggle,legacy) {
             q('source').value=job.rawSource||job.source;greetingData=undefined;activeGreeting=0;q('greeting').replaceChildren();addOption(q('greeting'),'已保存的开局','0');loadedAvatar=job.avatar;sourceReady=true;sourceInfo('已恢复编译任务的设定');
             q('hint').value=job.preference;
             note(job.name+' · '+job.completed.length+' / '+total+' · 试玩 '+job.history.length+' 步。续编使用已保存的原文。');
-            report(job.completed);
+            report({calls:job.calls,planning:job.planning,completed:job.completed,npcPlan:job.npcPlan,storyPlan:job.storyPlan,narrativeCount:Object.keys(job.narrative||{}).length,compiled:job.compiled?.report});
         }
     }
     toggle.textContent='游戏工坊';
@@ -412,7 +412,7 @@ export function mountStudio(toggle,legacy) {
         if(design) {
             q('summary').textContent='AI 设计思路与生效规则';
             rows=designOverview(pack,design);
-            const repeat=game.report.quality.repeatedWins||[];
+            const repeat=game.report.quality?.repeatedWins||[];
             if(repeat.length) {
                 const names=repeat.map(id=>pack.actions.find(a=>a.id===id)?.name);
                 rows.unshift('平衡提示 · 试玩中只重复单个行动也能获胜。涉及 '+names.join('、'));
@@ -541,7 +541,7 @@ export function mountStudio(toggle,legacy) {
         const signal=controller.signal;
         lock(true);
         const request=async(...args)=>{job.calls++;return ttRequest(...args)};
-        const onProgress=e=>note(e.detail);
+        const onProgress=e=>note('模型请求 '+job.calls+' 次 · '+e.detail);
         const checkpoint=async changes=>{
             const next={...job,...changes};
             await write('checkpoint',next);
@@ -555,7 +555,7 @@ export function mountStudio(toggle,legacy) {
         }
         const profile=job.profile||'household';
         if(['designer','full'].includes(profile)&&resume&&job.blocked) {
-            await checkpoint({completed:job.completed.slice(0,4),history:[],narrative:{},npcPlan:{},storyPlan:{},feedback:job.blocked,blocked:null});
+            await checkpoint({completed:job.completed.slice(0,4),history:[],compiled:null,narrative:{},npcPlan:{},storyPlan:{},feedback:job.blocked,blocked:null});
         }
         let template;
         if(profile==='household') {
@@ -563,8 +563,9 @@ export function mountStudio(toggle,legacy) {
             if(!res.ok) throw Error('无法读取生活模拟模板');
             template=await res.json();
         }
-        const result=await compileWorld({...job,profile,template,request,signal,onProgress,
+        const result=job.compiled||await compileWorld({...job,profile,template,request,signal,onProgress,
             savePlanning:planning=>checkpoint({planning}),saveNPC:npcPlan=>checkpoint({npcPlan}),saveStory:storyPlan=>checkpoint({storyPlan}),checkpoint:completed=>checkpoint({completed})});
+        if(result.report.status==='ready'&&!job.compiled)await checkpoint({compiled:result});
         if(['designer','full'].includes(profile)&&result.report.status!=='ready') {
             await checkpoint({blocked:result.report.reasons});
         }
