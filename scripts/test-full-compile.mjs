@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {compileWorld} from '../src/compiler.mjs';
+const responses=[{identity:"工人",fantasy:"经营",tradeoff:"时间",lifecycle:"持续",motivation:"积累"},{short:"工作",medium:"消费",long:"成长",feedback:"资源"},{systems:[{name:"工作",input:"时间",output:"金币",link:"消费"},{name:"消费",input:"金币",output:"生活",link:"工作"}]},{early:"工作",middle:"成长",late:"发展",unlock:"金币",events:"工资",risks:"重复"},...Array.from({length:2},()=>Object.fromEntries(["state","actions","events","economy","progression","interfaces","failure"].map(k=>[k,"资源循环"]))),{refs:[1],premise:"工人生活"},{title:"生活",fun:"经营",loop:"工作消费",goal:"积累",mechanics:["工作","消费"],unit:"小时",duration:12,places:[],lifecycle:"open"},{win:[["金币",">=",10,0,100]],lose:[]},{fields:[]},{actions:["工作","消费"],events:["补贴"],plan:"积累与消费"},{cost:1,when:[],delta:{金币:2}},{cost:1,when:[["金币",">=",2]],delta:{金币:-2}},{every:3,delta:{金币:1},times:0},{names:[]},{arcs:[]},{changes:[]}];
+let calls=0,planning={},completed=[],npcPlan={},storyPlan={};
+const options={profile:'full',source:'工人生活，工作获得金币，消费金币。',seeds:9,request:async()=>{assert.ok(calls<responses.length);return structuredClone(responses[calls++])},savePlanning:async v=>{planning=v},checkpoint:async v=>{completed=v},saveNPC:async v=>{npcPlan=v},saveStory:async v=>{storyPlan=v}};
+const first=await compileWorld(options);
+assert.equal(first.report.status,'ready');
+assert.equal(calls,17);
+const resumed=await compileWorld({...options,planning,completed,npcPlan,storyPlan,request:async()=>({changes:[]})});
+assert.equal(resumed.report.status,'ready');
+assert.deepEqual(first.pack,resumed.pack);
+console.log('mock full compilation and resume passed');
