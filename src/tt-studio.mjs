@@ -555,7 +555,7 @@ export function mountStudio(toggle,legacy) {
         }
         const profile=job.profile||'household';
         if(['designer','full'].includes(profile)&&resume&&job.blocked) {
-            await checkpoint({completed:job.completed.slice(0,4),history:[],narrative:{},npcPlan:{},feedback:job.blocked,blocked:null});
+            await checkpoint({completed:job.completed.slice(0,4),history:[],narrative:{},npcPlan:{},storyPlan:{},feedback:job.blocked,blocked:null});
         }
         let template;
         if(profile==='household') {
@@ -564,7 +564,7 @@ export function mountStudio(toggle,legacy) {
             template=await res.json();
         }
         const result=await compileWorld({...job,profile,template,request,signal,onProgress,
-            savePlanning:planning=>checkpoint({planning}),saveNPC:npcPlan=>checkpoint({npcPlan}),checkpoint:completed=>checkpoint({completed})});
+            savePlanning:planning=>checkpoint({planning}),saveNPC:npcPlan=>checkpoint({npcPlan}),saveStory:storyPlan=>checkpoint({storyPlan}),checkpoint:completed=>checkpoint({completed})});
         if(['designer','full'].includes(profile)&&result.report.status!=='ready') {
             await checkpoint({blocked:result.report.reasons});
         }
