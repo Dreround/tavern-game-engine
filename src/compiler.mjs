@@ -1,3 +1,4 @@
+import {refineGameplay} from './gameplay-quality.mjs';
 import {compileStory} from './story-compiler.mjs';
 import {compileNPC} from './npc-compiler.mjs';
 import {planGameplay} from './full-planning.mjs';
@@ -17,7 +18,8 @@ export async function compileWorld(options){
   const npc=await compileNPC({...options,pack:base.pack});
   if(npc.verification.status!=='ready')return {...base,pack:npc.pack,report:{...base.report,...npc.verification,npc:npc.contracts}};
   const story=await compileStory({...options,pack:npc.pack});
-  return {...base,pack:story.pack,report:{...base.report,...story.verification,npc:npc.contracts,storyArcs:story.arcs}};
+  const refined=await refineGameplay(story.pack,options);
+  return {...base,pack:refined.pack,report:{...base.report,...refined.verification,npc:npc.contracts,storyArcs:story.arcs,gameplay:refined.assessment,balanceRevisions:refined.revisions}};
  }
  if(options.profile==='designer') return compileDesign(options);
  if(options.profile==='auto') return compileAuto(options);
