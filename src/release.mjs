@@ -16,13 +16,13 @@ export function verifyRelease(pack,{seeds=60,signal}={}) {
     const initiallyLegal=new Set(), laterLegal=new Set();
     for (let seed=1;seed<=3;seed++) {
         let s=create(pack,seed);
-        const initial=new Set(legal(pack,s).map(a=>a.id));
+        const initial=new Set(legal(pack,s).map(a=>a.baseId||a.id));
         for(const id of initial) initiallyLegal.add(id);
         for(let turn=0;turn<100 && s.status==='playing';turn++) {
             signal?.throwIfAborted();
             const options=legal(pack,s);
             if (!options.length) break;
-            for(const a of options) if(!initial.has(a.id)) laterLegal.add(a.id);
+            for(const a of options) if(!initial.has(a.baseId||a.id)) laterLegal.add(a.baseId||a.id);
             if (options.length>1) {
                 decisions++;
                 if (distinctOutcomes(pack,s)>1) meaningful++;
