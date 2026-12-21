@@ -19,6 +19,7 @@ export function attachStory(pack,arcs){
   if(!when.length)throw Error('剧情需要触发条件');
   p.events.push({id:field+'_start',name:title,when:[...when,{field,op:'eq',value:0}],chance:100,maxTriggers:1,effects:[{field,op:'set',value:1}]});
   const choices=[];
+  if(!arc.choices.some(c=>Object.values(c.delta||{}).every(v=>v>=0)))throw Error('剧情至少需要一个无资源成本选择');
   for(const [j,c] of arc.choices.entries()){
    const name=text(c.name),outcome=text(c.outcome,1200),id=field+'_choice_'+j;
    const effects=[{field,op:'set',value:j+2}],requirements=[{field,op:'eq',value:1}];
