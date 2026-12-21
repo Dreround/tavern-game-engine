@@ -32,7 +32,7 @@ export function designOverview(p,design) {
     for(const d of r.delayed||[]) {
         const out=changes(d.effects);
         if(out.length) effects.push(d.after+p.meta.unit+'后 '+out.join('、'));
-        if(d.effects.some(e=>e.field.startsWith('lock'))) effects.push('间隔 '+d.after+p.meta.unit);
+        if(d.effects.some(e=>e.field?.startsWith('lock'))) effects.push('间隔 '+d.after+p.meta.unit);
     }
     const label=r.hours?'行动 · '+r.name+'（'+r.hours+p.meta.unit+'）':'事件 · '+r.name+'（'+r.chance+'%，最多'+r.maxTriggers+'次）';
     rows.push([label,...new Set(needs)].join(' · ')+' → '+(effects.join('、')||'无公开数值变化'));
