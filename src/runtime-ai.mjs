@@ -1,5 +1,5 @@
 import {displayName} from './game-view.mjs';
-import{legal,step}from './engine.mjs';
+import{legal,step,relation}from './engine.mjs';
 export async function resolveIntent({pack,state,input,request,signal}){
  if(typeof input!=='string'||!input.trim()||input.length>2000)throw Error('invalid input');
  const check=()=>{if(signal?.aborted)throw Error('cancelled')};check();
@@ -12,11 +12,20 @@ export async function resolveIntent({pack,state,input,request,signal}){
 export function executeIntent(pack,state,id){
  const action=legal(pack,state).find(a=>a.id===id);if(!action)throw Error('illegal action');
  const next=step(pack,state,id);const changes=Object.entries(next.values).filter(([k,v])=>pack.fields[k].visibility!=='hidden'&&state.values[k]!==v).map(([field,after])=>({field,before:state.values[field],after}));
+ for(const [id,e] of Object.entries(next.entities)){
+ const prev=state.entities[id];if(!prev)continue;
+ const t=pack.templates[e.template],name=t.name||id;
+ for(const [k,v] of Object.entries(e.values))if(t.fields[k].visibility!=='hidden'&&prev.values[k]!==v)changes.push({field:name+' · '+(t.fields[k].name||k),before:prev.values[k],after:v});
+ for(const [k,f] of Object.entries(pack.relations||{}))if(f.visibility!=='hidden'&&(!k.startsWith('bond_')||e.template==='npc_'+k.slice(5))){
+ const before=relation(pack,state,'player',id,k),after=relation(pack,next,'player',id,k);
+ if(before!==after)changes.push({field:name+' · '+(f.name||k),before,after});
+ }
+ }
  const display=name=>displayName(pack,next,name);
  const facts={action:display(action.name),hours:next.tick-state.tick,changes,
      events:next.log.slice(state.log.length).map(display),status:next.status};
  if(pack.meta) {
-     for(const change of changes) change.field=pack.fields[change.field].name||({energy:'体力'})[change.field]||change.field;
+     for(const change of changes) change.field=pack.fields[change.field]?.name||({energy:'体力'})[change.field]||change.field;
  }
  return {state:next,facts};
 }
