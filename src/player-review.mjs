@@ -40,8 +40,7 @@ export async function playReview(pack,{request,signal,history=[],checkpoint=asyn
     if(state.history.some((id,i,a)=>{
         if(i<4||!a.slice(i-4,i+1).every(x=>x===id)) return false;
         const before=replay(pack,seed,a.slice(0,i-4)),after=replay(pack,seed,a.slice(0,i+1));
-        if(pack.id==='designed-v1') return !Object.keys(pack.fields).some(k=>
-            k.startsWith('v')&&after.values[k]!==before.values[k]);
+        if(pack.id==='designed-v1') return !Object.keys(pack.fields).some(k=>pack.fields[k].visibility!=='hidden'&&after.values[k]!==before.values[k])&&JSON.stringify(before.entities)===JSON.stringify(after.entities)&&JSON.stringify(before.relations)===JSON.stringify(after.relations);
         if(pack.id!=='composition-v1') return true;
         return !pack.meta.edges.some(e=>after.values[e.output]>before.values[e.output]);
     }))
