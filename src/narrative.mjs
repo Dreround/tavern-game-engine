@@ -23,10 +23,11 @@ export async function compileNarrative({source,preference,pack,design,request,si
 }
 export function turnFeedback(pack,before,after,facts,content={}){
  const action=pack.actions.find(a=>a.id===after.history.at(-1)?.split(':')[0]);
- const lines=[content['action:'+action?.id]||'你执行了「'+facts.action+'」。'];
+ const branch=pack.meta?.storyArcs?.flatMap(a=>a.choices).find(c=>c.id===action?.id);
+ const lines=[branch?.outcome||content['action:'+action?.id]||'你执行了「'+facts.action+'」。'];
  for(const e of pack.events.filter(e=>e.id&&e.name)){
   const n=(after.eventState[e.id]?.count||0)-(before.eventState[e.id]?.count||0);
-  if(n>0)lines.push((content['event:'+e.id]||e.name)+(n>1?'（触发 '+n+' 次）':''));
+  if(n>0)lines.push((pack.meta?.storyArcs?.find(a=>a.id+'_start'===e.id)?.opening||content['event:'+e.id]||e.name)+(n>1?'（触发 '+n+' 次）':''));
  }
  if(facts.changes.length)lines.push('结算：'+facts.changes.map(c=>c.field+' '+c.before+' → '+c.after).join('；'));
  if(facts.status!=='playing')lines.push(facts.status==='won'?'你达成了本局目标。':'本局挑战结束。');
