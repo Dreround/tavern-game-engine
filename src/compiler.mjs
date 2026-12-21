@@ -1,3 +1,4 @@
+import {compileNPC} from './npc-compiler.mjs';
 import {planGameplay} from './full-planning.mjs';
 import {compileDesign} from './designer.mjs';
 import {compileAuto} from './auto-compiler.mjs';
@@ -10,7 +11,10 @@ import{compile,create,legal,step,replay}from './engine.mjs';
 export async function compileWorld(options){
  if(options.profile==='full') {
   const gameplayPlan=await planGameplay(options);
-  return compileDesign({...options,gameplayPlan});
+  const base=await compileDesign({...options,gameplayPlan});
+  if(base.report.status!=='ready')return base;
+  const npc=await compileNPC({...options,pack:base.pack});
+  return {...base,pack:npc.pack,report:{...base.report,...npc.verification,npc:npc.contracts}};
  }
  if(options.profile==='designer') return compileDesign(options);
  if(options.profile==='auto') return compileAuto(options);
